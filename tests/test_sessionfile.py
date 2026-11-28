@@ -42,6 +42,10 @@ def worked_session(path=PATH):
     session.add_region(spec, 7.62, 7.20)
     session.add_region(spec, 1.75, 1.40)
     session.set_reference_region(1, 2.0)
+    session.settings.show_integrals = False
+    session.settings.integral_snr = 12.0
+    session.settings.show_couplings = False
+    session.add_coupling(7.40, 7.38)
     return session
 
 
@@ -177,7 +181,8 @@ def test_a_newer_session_format_asks_for_a_program_update(tmp_path):
     {"window": "hamming"}, {"window": 3}, {"zero_fill": 3}, {"pivot": 1.5}, {"baseline_order": 0},
     {"baseline_order": 2.5}, {"lb_hz": "big"}, {"lb_hz": float("nan")}, {"lb_hz": 500.0},
     {"gb": 0.0}, {"ssb": -1.0}, {"peak_snr": 0.0}, {"baseline": "yes"}, {"p0": True},
-    {"window": "gaussian", "lb_hz": 1.0},
+    {"window": "gaussian", "lb_hz": 1.0}, {"integral_snr": 0.0}, {"integral_snr": "high"},
+    {"show_integrals": 1}, {"show_couplings": "no"},
 ])
 def test_invalid_settings_are_rejected_without_touching_the_session(tmp_path, change):
     payload = valid_payload(tmp_path)
@@ -255,3 +260,39 @@ def test_exported_spectrum_matches_what_the_session_shows(tmp_path):
     assert float(rows[1][0]) == pytest.approx(spec.ppm[0], abs=1e-6)
     peak = max(range(1, len(rows)), key=lambda i: float(rows[i][1]))
     assert float(rows[peak][0]) == pytest.approx(7.26, abs=0.002)  # the referenced CHCl3 peak
+
+
+@pytest.mark.parametrize("couplings", [
+    {"ppm_a": 1.0, "ppm_b": 2.0}, ["not a dict"], [{"ppm_a": 5.0}],
+    [{"ppm_a": 5.0, "ppm_b": 5.0}], [{"ppm_a": "x", "ppm_b": 5.0}],
+])
+def test_invalid_couplings_are_rejected_without_touching_the_session(tmp_path, couplings):
+    payload = valid_payload(tmp_path)
+    payload["couplings"] = couplings
+    session = Session()
+    session.load(PATH)
+    before = session.snapshot()
+    with pytest.raises(SessionFileError):
+        apply_session_data(session, payload)
+    assert session.snapshot() == before
+
+
+def test_sessions_saved_before_j_couplings_still_open(tmp_path):
+    payload = valid_payload(tmp_path)
+    payload.pop("couplings", None)
+    for key in ("show_integrals", "integral_snr", "show_couplings"):
+        payload["settings"].pop(key, None)
+    session = Session()
+    session.load(PATH)
+    apply_session_data(session, payload)
+    assert session.couplings == []
+    assert session.settings.show_integrals and session.settings.integral_snr == 5.0
+
+
+def test_reversed_couplings_are_put_right(tmp_path):
+    payload = valid_payload(tmp_path)
+    payload["couplings"] = [{"ppm_a": 1.50, "ppm_b": 1.52}, {"ppm_a": 7.0, "ppm_b": 7.02}]
+    session = Session()
+    session.load(PATH)
+    apply_session_data(session, payload)
+    assert [(c.ppm_a, c.ppm_b) for c in session.couplings] == [(7.02, 7.0), (1.52, 1.5)]

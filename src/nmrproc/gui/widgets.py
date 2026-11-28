@@ -19,13 +19,15 @@ class SliderSpin(QtWidgets.QWidget):
         self.spin.setDecimals(decimals)
         self.spin.setSingleStep(step)
         self.spin.setSuffix("°")
+        # The spin box sits beside the label so the slider gets the full width: a longer slider
+        # moves fewer degrees per pixel, which makes fine phasing easier.
         layout = QtWidgets.QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(QtWidgets.QLabel(label))
         row = QtWidgets.QHBoxLayout()
-        row.addWidget(self.slider, 1)
+        row.addWidget(QtWidgets.QLabel(label), 1)
         row.addWidget(self.spin)
         layout.addLayout(row)
+        layout.addWidget(self.slider)
         self.set_value(value)
         self.slider.valueChanged.connect(self._from_slider)
         self.spin.valueChanged.connect(self._from_spin)

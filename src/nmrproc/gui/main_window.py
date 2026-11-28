@@ -8,7 +8,8 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolb
 from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from nmrproc.export import integrals_to_csv, peaks_to_csv, spectrum_to_csv
+from nmrproc.coupling import analyse_multiplet, hz_per_point, nearest_line
+from nmrproc.export import couplings_to_csv, integrals_to_csv, peaks_to_csv, spectrum_to_csv
 from nmrproc.gui.session import COMMON_REFERENCES, ZERO_FILL_CHOICES, Session
 from nmrproc.gui.sessionfile import (
     EXTENSION,
@@ -42,15 +43,22 @@ WINDOW_HELP = {
 }
 
 MODE_NONE, MODE_PIVOT, MODE_REFERENCE, MODE_INTEGRATE = "none", "pivot", "reference", "integrate"
+MODE_COUPLING, MODE_MULTIPLET = "coupling", "multiplet"
 MODE_HINTS = {
     MODE_PIVOT: "Pivot mode: click the spectrum where first-order phase should pivot.  (Esc to cancel)",
     MODE_REFERENCE: "Reference mode: click on a peak to use as the reference.  (Esc to cancel)",
     MODE_INTEGRATE: "Integrate mode: drag across a peak to add a range; drag a range's edge to "
                     "adjust it; click inside a range to select it.  (Esc to finish)",
+    MODE_COUPLING: "J mode: click the first line of the splitting you want to measure.  "
+                   "(Esc to finish)",
+    MODE_MULTIPLET: "Multiplet mode: drag across one whole multiplet to measure its lines and "
+                    "couplings.  (Esc to finish)",
 }
+DRAG_MODES = (MODE_INTEGRATE, MODE_MULTIPLET)
 EDGE_TOLERANCE_PX = 7  # how close (in screen pixels) a press must be to a range edge to grab it
 CLICK_TOLERANCE_PX = 4  # a press-release closer than this is a click, not a drag
 PEAK_CLICK_PX = 10  # how far from a peak (in screen pixels) a reference click may land
+PIVOT_SHOW_MS = 2000  # the pivot line stays visible this long after the phase last changed
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -63,6 +71,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self._pivot_line = None
         self._peak_artists = []
         self._integral_artists = []
+        self._coupling_artists = []
+        self._multiplet_artists = []
+        self._multiplet = None  # last multiplet analysis: (start_ppm, end_ppm, reference shift)
+        self._first_line = None  # ppm of the first line clicked in J mode
+        self._phasing = False  # True while the phase is being adjusted (shows the pivot line)
         self._mode = MODE_NONE
         self._drag = None  # state of an integral being drawn or an edge being dragged
         self._rubber = None  # temporary shading shown while drawing a new range
@@ -74,6 +87,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle("nmrproc")
         self.resize(1250, 760)
         self.setAcceptDrops(True)
+        self._pivot_timer = QtCore.QTimer(self, singleShot=True, interval=PIVOT_SHOW_MS)
+        self._pivot_timer.timeout.connect(self._end_phasing)
+        # Zoom and pan set the y range just after the x range, overriding the height fit done in
+        # the x-range callback; fitting again once they are finished makes the fit stick.
+        self._fit_timer = QtCore.QTimer(self, singleShot=True, interval=0)
+        self._fit_timer.timeout.connect(self._deferred_fit)
         self._build_menu()
         self._build_ui()
         self.statusBar().showMessage("Open a Bruker experiment folder (File > Open) to begin.")
@@ -103,9 +122,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.export_peaks_action = action("Export &peak list (CSV)...", self.export_peaks)
         self.export_integrals_action = action("Export &integrals (CSV)...",
                                               self.export_integrals)
+        self.export_couplings_action = action("Export &J couplings (CSV)...",
+                                              self.export_couplings)
         quit_action = action("&Quit", self.close, QtGui.QKeySequence.StandardKey.Quit)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
-                     self.export_peaks_action, self.export_integrals_action):
+                     self.export_peaks_action, self.export_integrals_action,
+                     self.export_couplings_action):
             item.setEnabled(False)
         file_menu.addAction(self.open_action)
         file_menu.addAction(self.open_session_action)
@@ -116,6 +138,7 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addAction(self.export_spectrum_action)
         file_menu.addAction(self.export_peaks_action)
         file_menu.addAction(self.export_integrals_action)
+        file_menu.addAction(self.export_couplings_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
 
@@ -234,6 +257,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.p1_slider = SliderSpin("First order", -360.0, 360.0)
         self.p0_slider.valueChanged.connect(self._on_p0)
         self.p1_slider.valueChanged.connect(self._on_p1)
+        for slider in (self.p0_slider, self.p1_slider):
+            slider.slider.sliderPressed.connect(self._phase_touched)
+            slider.slider.sliderReleased.connect(self._phase_touched)
         row = QtWidgets.QHBoxLayout()
         self.auto_phase_button = QtWidgets.QPushButton("Auto phase")
         self.reset_phase_button = QtWidgets.QPushButton("Reset")
@@ -323,6 +349,18 @@ class MainWindow(QtWidgets.QMainWindow):
         self.clear_ranges_button.clicked.connect(self._on_clear_ranges)
         row.addWidget(self.suggest_button)
         row.addWidget(self.clear_ranges_button)
+        int_form = QtWidgets.QFormLayout()
+        self.integrals_check = QtWidgets.QCheckBox("Show integrals")
+        self.integrals_check.toggled.connect(self._on_show_integrals)
+        self.integral_snr_spin = QtWidgets.QDoubleSpinBox()
+        self.integral_snr_spin.setRange(1.0, 1000.0)
+        self.integral_snr_spin.setDecimals(1)
+        self.integral_snr_spin.setToolTip(
+            "How far above the noise a signal must rise for 'Suggest ranges' to integrate it. "
+            "Raise it to skip small impurity and noise peaks.")
+        self.integral_snr_spin.valueChanged.connect(self._on_integral_snr)
+        int_form.addRow(self.integrals_check)
+        int_form.addRow("Suggest: signal-to-noise threshold", self.integral_snr_spin)
         self.integral_table = QtWidgets.QTableWidget(0, 3)
         self.integral_table.setHorizontalHeaderLabels(["From (ppm)", "To (ppm)", "Value"])
         self.integral_table.setSelectionBehavior(
@@ -347,15 +385,69 @@ class MainWindow(QtWidgets.QMainWindow):
         row2.addWidget(self.set_ref_integral_button, 1)
         self.delete_range_button = QtWidgets.QPushButton("Delete selected")
         self.delete_range_button.clicked.connect(self._on_delete_range)
+        v.addLayout(int_form)
         v.addWidget(self.integrate_button)
         v.addLayout(row)
         v.addWidget(self.integral_table)
         v.addLayout(row2)
         v.addWidget(self.delete_range_button)
         col.addWidget(int_box)
+        col.addWidget(self._build_coupling_box())
 
         col.addStretch(1)
         return page
+
+    def _build_coupling_box(self):
+        box = QtWidgets.QGroupBox("J coupling")
+        v = QtWidgets.QVBoxLayout(box)
+        self.couplings_check = QtWidgets.QCheckBox("Show J values on spectrum")
+        self.couplings_check.toggled.connect(self._on_show_couplings)
+        self.coupling_button = QtWidgets.QPushButton("Measure J: click two lines")
+        self.coupling_button.setCheckable(True)
+        self.coupling_button.setToolTip("Click one line of a multiplet, then another: the "
+                                        "spacing between them is recorded in Hz.")
+        self.coupling_button.toggled.connect(
+            lambda on: self._set_mode(MODE_COUPLING if on else MODE_NONE))
+        self.multiplet_button = QtWidgets.QPushButton("Analyse multiplet: drag across it")
+        self.multiplet_button.setCheckable(True)
+        self.multiplet_button.setToolTip("Drag across one multiplet: its lines are found, the "
+                                         "spacings measured and simple patterns (d, t, q, dd, "
+                                         "...) recognised.")
+        self.multiplet_button.toggled.connect(
+            lambda on: self._set_mode(MODE_MULTIPLET if on else MODE_NONE))
+        self.coupling_table = QtWidgets.QTableWidget(0, 3)
+        self.coupling_table.setHorizontalHeaderLabels(["Line 1 (ppm)", "Line 2 (ppm)", "J (Hz)"])
+        self.coupling_table.setSelectionBehavior(
+            QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.coupling_table.setSelectionMode(
+            QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+        self.coupling_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.coupling_table.horizontalHeader().setStretchLastSection(True)
+        self.coupling_table.verticalHeader().setVisible(False)
+        self.coupling_table.setMinimumHeight(120)
+        self.coupling_table.itemSelectionChanged.connect(self._on_coupling_selection)
+        row = QtWidgets.QHBoxLayout()
+        self.delete_coupling_button = QtWidgets.QPushButton("Delete selected")
+        self.delete_coupling_button.clicked.connect(self._on_delete_coupling)
+        self.clear_couplings_button = QtWidgets.QPushButton("Clear all")
+        self.clear_couplings_button.clicked.connect(self._on_clear_couplings)
+        row.addWidget(self.delete_coupling_button)
+        row.addWidget(self.clear_couplings_button)
+        self.multiplet_label = QtWidgets.QLabel("")
+        self.multiplet_label.setWordWrap(True)
+        self.multiplet_label.setTextInteractionFlags(
+            QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.resolution_label = QtWidgets.QLabel("")
+        self.resolution_label.setWordWrap(True)
+        self.resolution_label.setStyleSheet("color: #555;")
+        v.addWidget(self.couplings_check)
+        v.addWidget(self.coupling_button)
+        v.addWidget(self.coupling_table)
+        v.addLayout(row)
+        v.addWidget(self.multiplet_button)
+        v.addWidget(self.multiplet_label)
+        v.addWidget(self.resolution_label)
+        return box
 
     def _style_axes(self):
         self.ax.set_yticks([])
@@ -438,6 +530,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._update_pivot_marker()
         self._draw_peaks()
         self._refresh_integrals()
+        self._refresh_couplings()
+        self._draw_multiplet()
         self._update_phase_label()
         self._update_reference_label()
         self._update_title()
@@ -447,7 +541,13 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._spectrum is not None:
             self.ax.set_xlim(self._spectrum.ppm[0], self._spectrum.ppm[-1])
             self._fit_height()
+            self._redraw_height_dependent()
             self.canvas.draw_idle()
+
+    def _redraw_height_dependent(self):
+        """Redraw the overlays whose size or position follows the plot's height."""
+        self._draw_integrals()
+        self._draw_couplings()
 
     def _fit_height(self):
         spec = self._spectrum
@@ -493,6 +593,10 @@ class MainWindow(QtWidgets.QMainWindow):
         spec = self._spectrum
         if spec is None or not self.session.regions:
             return
+        show_curves = self.session.settings.show_integrals
+        show_ranges = self._mode == MODE_INTEGRATE  # the shaded boxes are for drawing ranges
+        if not (show_curves or show_ranges):
+            return
         integrals = self.session.integrals(spec)
         biggest = max(abs(i.area) for i in integrals)
         if biggest == 0:
@@ -507,16 +611,20 @@ class MainWindow(QtWidgets.QMainWindow):
             if len(ppm) == 0:
                 continue
             chosen = index == selected
-            shade = self.ax.axvspan(region.start_ppm, region.end_ppm, color="tab:blue",
-                                    alpha=0.22 if chosen else 0.07, linewidth=0)
-            (curve,) = self.ax.plot(ppm, base + scale * cumulative, color="tab:red",
-                                    linewidth=1.6 if chosen else 1.0)
-            label = self.ax.annotate(
-                f"{integral.value:.2f}", xy=(float(ppm.mean()), base + scale * cumulative[-1]),
-                xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
-                color="tab:red", fontsize=9,
-            )
-            self._integral_artists += [shade, curve, label]
+            if show_ranges:
+                self._integral_artists.append(self.ax.axvspan(
+                    region.start_ppm, region.end_ppm, color="tab:blue",
+                    alpha=0.22 if chosen else 0.07, linewidth=0))
+            if show_curves:
+                (curve,) = self.ax.plot(ppm, base + scale * cumulative, color="tab:red",
+                                        linewidth=1.6 if chosen else 1.0)
+                label = self.ax.annotate(
+                    f"{integral.value:.2f}",
+                    xy=(float(ppm.mean()), base + scale * cumulative[-1]),
+                    xytext=(0, 4), textcoords="offset points", ha="center", va="bottom",
+                    color="tab:red", fontsize=9,
+                )
+                self._integral_artists += [curve, label]
 
     def _update_pivot_marker(self):
         spec = self._spectrum
@@ -525,6 +633,24 @@ class MainWindow(QtWidgets.QMainWindow):
             self._pivot_line = self.ax.axvline(x, color="tab:red", linestyle=":", linewidth=1)
         else:
             self._pivot_line.set_xdata([x, x])
+        self._pivot_line.set_visible(self._mode == MODE_PIVOT or self._phasing)
+
+    def _phase_touched(self):
+        """The phase is being adjusted: show the pivot line until it has been left alone."""
+        self._phasing = True
+        self._pivot_timer.start()  # restarts the countdown
+        if self._pivot_line is not None and not self._pivot_line.get_visible():
+            self._pivot_line.set_visible(True)
+            self.canvas.draw_idle()
+
+    def _end_phasing(self):
+        if any(s.slider.isSliderDown() for s in (self.p0_slider, self.p1_slider)):
+            self._pivot_timer.start()  # still holding a slider
+            return
+        self._phasing = False
+        if self._spectrum is not None:
+            self._update_pivot_marker()
+            self.canvas.draw_idle()
 
     def _update_phase_label(self):
         p0, p1 = self.session.topspin_phase()
@@ -597,6 +723,162 @@ class MainWindow(QtWidgets.QMainWindow):
         self.session.set_reference_region(row, self.ref_value_spin.value())
         self._refresh_integrals()
         self.canvas.draw_idle()
+
+    # ---- J couplings and multiplets ----------------------------------------------------
+
+    def _selected_coupling(self):
+        rows = self.coupling_table.selectionModel().selectedRows()
+        return rows[0].row() if rows else None
+
+    def _update_coupling_table(self):
+        keep = self._selected_coupling()
+        couplings = self.session.couplings if self.session.loaded else []
+        table = self.coupling_table
+        table.blockSignals(True)
+        table.setRowCount(len(couplings))
+        for row, coupling in enumerate(couplings):
+            cells = (f"{coupling.ppm_a:.4f}", f"{coupling.ppm_b:.4f}",
+                     f"{self.session.coupling_hz(coupling):.2f}")
+            for column, text in enumerate(cells):
+                table.setItem(row, column, QtWidgets.QTableWidgetItem(text))
+        if keep is not None and keep < len(couplings):
+            table.selectRow(keep)
+        table.blockSignals(False)
+        if self._spectrum is not None:
+            self.resolution_label.setText(
+                f"Digital resolution: {hz_per_point(self._spectrum):.3f} Hz per point. Line "
+                "positions are interpolated between points; more zero filling gives finer "
+                "points.")
+
+    def _height_at(self, ppm):
+        spec = self._spectrum
+        return float(abs(spec.real[abs(spec.ppm - ppm).argmin()]))
+
+    def _draw_couplings(self):
+        """A double arrow between the two lines of each measured splitting, labelled in Hz."""
+        for artist in self._coupling_artists:
+            artist.remove()
+        self._coupling_artists = []
+        if self._spectrum is None:
+            return
+        if self._first_line is not None:  # first line of a measurement in progress
+            (marker,) = self.ax.plot([self._first_line], [self._height_at(self._first_line)],
+                                     marker="v", color="tab:green", markersize=8,
+                                     linestyle="none")
+            self._coupling_artists.append(marker)
+        if not self.session.settings.show_couplings:
+            return
+        selected = self._selected_coupling()
+        for index, coupling in enumerate(self.session.couplings):
+            # Half-way up the smaller line: inside the multiplet, clear of the peak labels.
+            y = 0.5 * min(self._height_at(coupling.ppm_a), self._height_at(coupling.ppm_b))
+            width = 1.8 if index == selected else 1.0
+            arrow = self.ax.annotate(
+                "", xy=(coupling.ppm_a, y), xytext=(coupling.ppm_b, y),
+                arrowprops={"arrowstyle": "<->", "color": "tab:green", "linewidth": width,
+                            "shrinkA": 0, "shrinkB": 0})
+            label = self.ax.annotate(
+                f"{self.session.coupling_hz(coupling):.1f} Hz",
+                xy=(0.5 * (coupling.ppm_a + coupling.ppm_b), y), xytext=(0, 3),
+                textcoords="offset points", ha="center", va="bottom", color="tab:green",
+                fontsize=8, fontweight="bold" if index == selected else "normal",
+                bbox={"boxstyle": "round,pad=0.15", "facecolor": "white", "edgecolor": "none",
+                      "alpha": 0.85})
+            self._coupling_artists += [arrow, label]
+
+    def _refresh_couplings(self):
+        self._update_coupling_table()
+        self._draw_couplings()
+
+    def _on_coupling_selection(self):
+        self._draw_couplings()
+        self.canvas.draw_idle()
+
+    def _on_delete_coupling(self):
+        row = self._selected_coupling()
+        if row is not None:
+            self.session.remove_coupling(row)
+            self._refresh_couplings()
+            self._update_title()
+            self.canvas.draw_idle()
+
+    def _on_clear_couplings(self):
+        self.session.clear_couplings()
+        self._refresh_couplings()
+        self._update_title()
+        self.canvas.draw_idle()
+
+    def _on_show_couplings(self, checked):
+        self.session.settings.show_couplings = checked
+        self._draw_couplings()
+        self.canvas.draw_idle()
+
+    def _click_window_ppm(self):
+        """How far (in ppm) from a line a click may land and still pick it."""
+        x_low, x_high = sorted(self.ax.get_xlim())
+        ppm_per_px = (x_high - x_low) / (self.ax.bbox.width or 1.0)
+        spacing = abs(float(self._spectrum.ppm[1] - self._spectrum.ppm[0]))
+        return max(PEAK_CLICK_PX * self.canvas.devicePixelRatioF() * ppm_per_px, 3 * spacing)
+
+    def _coupling_click(self, ppm):
+        line = nearest_line(self._spectrum, ppm, self._click_window_ppm())
+        if line is None:
+            self._show_banner("No line found at that spot. Click right on top of a line, or zoom "
+                              "in first (then switch the zoom tool off again).  (Esc to finish)")
+            return
+        if self._first_line is None:
+            self._first_line = line.ppm
+            self._show_banner(f"Line 1 at {line.ppm:.4f} ppm. Now click the second line.  "
+                              "(Esc to finish)")
+        else:
+            first, self._first_line = self._first_line, None
+            coupling = self.session.add_coupling(first, line.ppm)
+            if coupling is None:
+                self._first_line = first
+                self._show_banner("That is the same line. Click a different line.  "
+                                  "(Esc to finish)")
+                return
+            hz = self.session.coupling_hz(coupling)
+            self._refresh_couplings()
+            self.coupling_table.selectRow(self.session.couplings.index(coupling))
+            self._update_title()
+            self._show_banner(f"J = {hz:.2f} Hz between {coupling.ppm_a:.4f} and "
+                              f"{coupling.ppm_b:.4f} ppm. Click another pair of lines, or press "
+                              "Esc to finish.")
+        self._draw_couplings()
+        self.canvas.draw_idle()
+
+    def _analyse_multiplet(self, ppm_a, ppm_b):
+        self._multiplet = (ppm_a, ppm_b, self.session.settings.reference_shift)
+        self._draw_multiplet()
+        self._show_banner(MODE_HINTS[MODE_MULTIPLET])
+
+    def _draw_multiplet(self):
+        """Mark the lines of the last analysed multiplet (re-measured after processing changes)."""
+        for artist in self._multiplet_artists:
+            artist.remove()
+        self._multiplet_artists = []
+        if self._multiplet is None or self._spectrum is None:
+            return
+        ppm_a, ppm_b, shift = self._multiplet
+        moved = self.session.settings.reference_shift - shift  # the axis was re-referenced since
+        result = analyse_multiplet(self._spectrum, ppm_a + moved, ppm_b + moved)
+        self.multiplet_label.setText(result.describe())
+        if result.lines:
+            (marks,) = self.ax.plot([p.ppm for p in result.lines],
+                                    [p.height for p in result.lines], marker="v",
+                                    color="tab:purple", markersize=6, linestyle="none")
+            self._multiplet_artists.append(marks)
+
+    def export_couplings(self, path=None) -> bool:
+        if self._spectrum is None:
+            return False
+        if not self.session.couplings:
+            self.statusBar().showMessage("There are no J couplings to export yet.")
+            return False
+        return self._export(
+            lambda p: couplings_to_csv(p, self.session.couplings, self.session.fid.bf_mhz),
+            path, "Export J couplings", "couplings", "the J couplings")
 
     # ---- saving, exporting and sessions ------------------------------------------------
 
@@ -786,10 +1068,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _set_mode(self, mode, message=None):
         """Only one click/drag mode (pivot, reference, integrate) is active at a time."""
-        self._mode = mode
+        previous, self._mode, self._first_line = self._mode, mode, None
         self._cancel_drag()
         buttons = ((self.pivot_check, MODE_PIVOT), (self.reference_button, MODE_REFERENCE),
-                   (self.integrate_button, MODE_INTEGRATE))
+                   (self.integrate_button, MODE_INTEGRATE),
+                   (self.coupling_button, MODE_COUPLING),
+                   (self.multiplet_button, MODE_MULTIPLET))
         for widget, widget_mode in buttons:
             widget.blockSignals(True)
             widget.setChecked(mode == widget_mode)
@@ -799,6 +1083,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self._show_banner(message or MODE_HINTS.get(mode, ""))
         self.canvas.setCursor(QtCore.Qt.CursorShape.CrossCursor if mode != MODE_NONE
                               else QtCore.Qt.CursorShape.ArrowCursor)
+        if mode == MODE_INTEGRATE and not self.integrals_check.isChecked():
+            self.integrals_check.setChecked(True)  # drawing ranges you cannot see is confusing
+        if self._spectrum is not None and self.session.loaded:
+            self._update_pivot_marker()  # visible in pivot mode
+            if MODE_INTEGRATE in (mode, previous):
+                self._draw_integrals()  # range boxes appear only while drawing integrals
+            self._draw_couplings()  # drop the half-finished J measurement marker
+            self.canvas.draw_idle()
 
     def _cancel_drag(self):
         self._drag = None
@@ -831,9 +1123,16 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         if self.autofit_check.isChecked():
             self._fit_height()
+            self._fit_timer.start()
         self._draw_peaks()
-        self._draw_integrals()
+        self._redraw_height_dependent()
         self.canvas.draw_idle()
+
+    def _deferred_fit(self):
+        if self._spectrum is not None and self.autofit_check.isChecked():
+            self._fit_height()
+            self._redraw_height_dependent()
+            self.canvas.draw_idle()
 
     def _on_resize(self, _event):
         if self._spectrum is not None:
@@ -847,7 +1146,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self._set_mode(MODE_NONE, "The zoom/pan tool is on, so the click mode was "
                                           "switched off.")
             return
-        if self._mode == MODE_INTEGRATE:
+        if self._mode in DRAG_MODES:
             self._start_integral_drag(event)
         elif self._mode != MODE_NONE:
             self._on_click(event)
@@ -857,20 +1156,19 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         hz = event.xdata * self._spectrum.sf_mhz
         self.statusBar().showMessage(f"{event.xdata:.4f} ppm   ({hz:.1f} Hz)")
-        if self._mode == MODE_INTEGRATE:
-            if self._drag is not None:
-                self._continue_integral_drag(event)
-            else:
-                grabbed = self._edge_at(event.x) is not None
-                self.canvas.setCursor(QtCore.Qt.CursorShape.SizeHorCursor if grabbed
-                                      else QtCore.Qt.CursorShape.CrossCursor)
+        if self._mode in DRAG_MODES and self._drag is not None:
+            self._continue_integral_drag(event)
+        elif self._mode == MODE_INTEGRATE:
+            grabbed = self._edge_at(event.x) is not None
+            self.canvas.setCursor(QtCore.Qt.CursorShape.SizeHorCursor if grabbed
+                                  else QtCore.Qt.CursorShape.CrossCursor)
 
     def _on_release(self, event):
         if self._drag is not None:
             self._finish_integral_drag(event)
 
     def _on_click(self, event):
-        """A click in pivot or reference mode (integrate mode is handled by dragging)."""
+        """A click in pivot, reference or J mode (the drag modes are handled separately)."""
         if event.inaxes is not self.ax or event.button != 1 or self._toolbar_busy():
             return
         if self._spectrum is None:
@@ -882,6 +1180,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.refresh()
         elif self._mode == MODE_REFERENCE:
             self._reference_at(event.xdata)
+        elif self._mode == MODE_COUPLING:
+            self._coupling_click(event.xdata)
 
     # ---- drawing and adjusting integration ranges with the mouse -----------------------
 
@@ -897,6 +1197,10 @@ class MainWindow(QtWidgets.QMainWindow):
         return None if best is None else (best[1], best[2])
 
     def _start_integral_drag(self, event):
+        if self._mode == MODE_MULTIPLET:
+            self._drag = {"kind": "multiplet", "anchor": event.xdata, "ppm": event.xdata,
+                          "x_px": event.x}
+            return
         grabbed = self._edge_at(event.x)
         if grabbed is not None:
             self._drag = {"kind": "edge", "index": grabbed[0], "edge": grabbed[1],
@@ -909,7 +1213,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _continue_integral_drag(self, event):
         drag = self._drag
         drag["ppm"] = event.xdata
-        if drag["kind"] == "new":
+        if drag["kind"] in ("new", "multiplet"):
             if self._rubber is not None:
                 self._rubber.remove()
             self._rubber = self.ax.axvspan(drag["anchor"], event.xdata, color="tab:orange",
@@ -928,7 +1232,13 @@ class MainWindow(QtWidgets.QMainWindow):
             self._rubber = None
         ppm = event.xdata if event.xdata is not None else drag["ppm"]
         moved = abs((event.x if event.x is not None else drag["x_px"]) - drag["x_px"])
-        if drag["kind"] == "new":
+        if drag["kind"] == "multiplet":
+            if moved < CLICK_TOLERANCE_PX * self.canvas.devicePixelRatioF():
+                self._show_banner("Drag across the whole multiplet (a click is not enough).  "
+                                  "(Esc to finish)")
+            else:
+                self._analyse_multiplet(drag["anchor"], ppm)
+        elif drag["kind"] == "new":
             if moved < CLICK_TOLERANCE_PX * self.canvas.devicePixelRatioF():
                 self._select_range_at(drag["anchor"])  # a click, not a drag
             else:
@@ -951,11 +1261,7 @@ class MainWindow(QtWidgets.QMainWindow):
     # ---- referencing -------------------------------------------------------------------
 
     def _reference_at(self, ppm):
-        x_low, x_high = sorted(self.ax.get_xlim())
-        ppm_per_px = (x_high - x_low) / (self.ax.bbox.width or 1.0)
-        spacing = abs(float(self._spectrum.ppm[1] - self._spectrum.ppm[0]))
-        window = max(PEAK_CLICK_PX * self.canvas.devicePixelRatioF() * ppm_per_px, 3 * spacing)
-        peak = self.session.nearest_peak(self._spectrum, ppm, window)
+        peak = self.session.nearest_peak(self._spectrum, ppm, self._click_window_ppm())
         if peak is None:
             self._show_banner("No peak found at that spot. Click right on top of a peak, or "
                               "zoom in first (then switch the zoom tool off again).")
@@ -1017,18 +1323,22 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _on_p0(self, value):
         self.session.settings.p0 = value
+        self._phase_touched()
         self.refresh()
 
     def _on_p1(self, value):
         self.session.settings.p1 = value
+        self._phase_touched()
         self.refresh()
 
     def _on_auto_phase(self):
+        self._phase_touched()
         self.session.auto_phase()
         self._sync_controls()
         self.refresh()
 
     def _on_reset_phase(self):
+        self._phase_touched()
         self.session.reset_phase()
         self._sync_controls()
         self.refresh()
@@ -1051,9 +1361,20 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.session.settings.show_peaks:
             self.refresh()
 
+    def _on_show_integrals(self, checked):
+        self.session.settings.show_integrals = checked
+        self._draw_integrals()
+        self._update_title()
+        self.canvas.draw_idle()
+
+    def _on_integral_snr(self, value):
+        self.session.settings.integral_snr = value
+        self._update_title()
+
     def _on_autofit(self, checked):
         if checked and self._spectrum is not None:
             self._fit_height()
+            self._redraw_height_dependent()
             self.canvas.draw_idle()
 
     # ---- helpers -----------------------------------------------------------------------
@@ -1066,17 +1387,22 @@ class MainWindow(QtWidgets.QMainWindow):
                        self.reference_button, self.clear_reference_button, self.peaks_check,
                        self.snr_spin, self.integrate_button, self.suggest_button,
                        self.clear_ranges_button, self.integral_table, self.ref_value_spin,
-                       self.set_ref_integral_button, self.delete_range_button):
+                       self.set_ref_integral_button, self.delete_range_button,
+                       self.integrals_check, self.integral_snr_spin, self.couplings_check,
+                       self.coupling_button, self.multiplet_button, self.coupling_table,
+                       self.delete_coupling_button, self.clear_couplings_button):
             widget.setEnabled(enabled)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
-                     self.export_peaks_action, self.export_integrals_action):
+                     self.export_peaks_action, self.export_integrals_action,
+                     self.export_couplings_action):
             item.setEnabled(enabled)
 
     def _sync_controls(self):
         """Show the session's settings in the controls without triggering their handlers."""
         s = self.session.settings
         widgets = (self.window_combo, self.lb_spin, self.gb_spin, self.ssb_spin, self.zf_combo,
-                   self.order_spin, self.snr_spin, self.baseline_check, self.peaks_check)
+                   self.order_spin, self.snr_spin, self.baseline_check, self.peaks_check,
+                   self.integrals_check, self.integral_snr_spin, self.couplings_check)
         for w in widgets:
             w.blockSignals(True)
         self.window_combo.setCurrentIndex(self.window_combo.findData(s.window))
@@ -1093,6 +1419,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.snr_spin.setValue(s.peak_snr)
         self.baseline_check.setChecked(s.baseline)
         self.peaks_check.setChecked(s.show_peaks)
+        self.integrals_check.setChecked(s.show_integrals)
+        self.integral_snr_spin.setValue(s.integral_snr)
+        self.couplings_check.setChecked(s.show_couplings)
         for w in widgets:
             w.blockSignals(False)
         for widget, shown in ((self.lb_spin, s.window in ("exponential", "gaussian")),

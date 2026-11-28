@@ -12,6 +12,7 @@ from dataclasses import fields
 from importlib import metadata
 from pathlib import Path
 
+from nmrproc.coupling import Coupling
 from nmrproc.gui.session import ZERO_FILL_CHOICES, Region, Session, Settings
 from nmrproc.processing import WINDOWS
 
@@ -132,7 +133,8 @@ def _checked_settings(saved: dict) -> Settings:
         raise SessionFileError("The session file has an invalid value for 'baseline_order'.")
     if not 0.0 < settings.gb <= 1.0 or not 0.0 <= settings.ssb <= 16.0:
         raise SessionFileError("The session file has an invalid window parameter.")
-    if not -50.0 <= settings.lb_hz <= 50.0 or settings.peak_snr <= 0:
+    if (not -50.0 <= settings.lb_hz <= 50.0 or settings.peak_snr <= 0
+            or settings.integral_snr <= 0):
         raise SessionFileError("The session file has an invalid line broadening or threshold.")
     if settings.window == "gaussian" and settings.lb_hz >= 0:
         raise SessionFileError("The session file asks for a Gaussian window with a "
@@ -141,7 +143,7 @@ def _checked_settings(saved: dict) -> Settings:
 
 
 def apply_session_data(session: Session, data: dict) -> None:
-    """Put the saved processing choices, reference and integrals into a loaded session.
+    """Put the saved processing choices, reference, integrals and J couplings into a session.
 
     Everything is checked before anything is changed, so a bad file leaves the session as it was.
     """
@@ -163,9 +165,23 @@ def apply_session_data(session: Session, data: dict) -> None:
             raise SessionFileError("An integration range in the session file is not valid.")
         regions.append(Region(max(a, b), min(a, b), reference))
     regions.sort(key=lambda r: -r.start_ppm)
+    couplings = []
+    saved_couplings = data.get("couplings", [])  # absent from files saved before J measurements
+    if not isinstance(saved_couplings, list):
+        raise SessionFileError("The session file's J couplings are not in the expected form.")
+    for item in saved_couplings:
+        if not isinstance(item, dict):
+            raise SessionFileError("A J-coupling measurement in the session file is not valid.")
+        a = _number(item.get("ppm_a"), "ppm_a")
+        b = _number(item.get("ppm_b"), "ppm_b")
+        if a == b:
+            raise SessionFileError("A J-coupling measurement in the session file is not valid.")
+        couplings.append(Coupling(max(a, b), min(a, b)))
+    couplings.sort(key=lambda c: -c.ppm_a)
     seen = False
     for region in regions:  # at most one range may be the reference
         region.reference, seen = region.reference and not seen, seen or region.reference
     session.settings = settings
     session.regions = regions
+    session.couplings = couplings
     session.reference_value = reference_value
