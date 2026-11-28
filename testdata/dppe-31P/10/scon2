@@ -3,9 +3,9 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 1	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2025-09-17 15:09:10.123 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/CHEM 3200H/nmr/Noah and Demari DPPE/10/scon2
+##OWNER= user
+$$ 2025-09-17 15:09:10.123 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/scon2
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\acqdataserver.exe
 ##$BLKTR= (0..32)
 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3

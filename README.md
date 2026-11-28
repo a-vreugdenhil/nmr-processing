@@ -105,6 +105,7 @@ to `process_1d(..., p0=..., p1=...)`.
 - `src/nmrproc/peaks.py` – peak picking
 - `src/nmrproc/integration.py` – integration ranges, integrals, integral curves
 - `src/nmrproc/export.py` – CSV export of peaks, integrals and spectra
+- `src/nmrproc/anonymize.py` – removes user, computer and sample names from Bruker test data
 - `src/nmrproc/gui/` – user interface, kept separate from the processing code: `session.py`
   (settings and pipeline, no Qt), `sessionfile.py` (save/reopen sessions, no Qt),
   `main_window.py`, `widgets.py`, `app.py`
@@ -115,6 +116,25 @@ to `process_1d(..., p0=..., p1=...)`.
 
 Spectra are ordered like TopSpin (highest ppm first), and phase angles use TopSpin's
 PHC0/PHC1 convention, so results can be compared directly with Bruker's own processing.
+
+## Test data and privacy
+
+TopSpin records the operating-system account, the computer name and the data folder names (user
+group and sample) inside every data set. Before adding Bruker data to `testdata/`, remove them:
+
+```
+python -m nmrproc.anonymize testdata --dry-run    # see what would change (names are masked)
+python -m nmrproc.anonymize testdata              # rewrite the text files in place
+```
+
+Names are replaced by neutral placeholders (`user`, `instrument`, `sample`); the numerical data
+files are never touched, so results are identical. Read the warnings it prints: it cannot edit
+binary files or rename folders, and it reports anything of that kind it finds. If a name is not
+in the headers (for example in a title), add `--also "the name"`. A test fails if `testdata/`
+contains un-anonymized data, so this cannot slip through unnoticed. Note that TopSpin's own
+audit-trail integrity check will report anonymized copies as modified, which is expected.
+
+Also avoid committing session files that contain a full path (`data_path`); the tool clears it.
 
 ## Cross-platform rules
 

@@ -3,14 +3,14 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 1	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2024-09-23 16:03:29.735 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/Hendel/nmr/AA.1.4.2C acetylN3/13/pdata/1001/used_from
+##OWNER= user
+$$ 2024-09-23 16:03:29.735 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/13/pdata/1001/used_from
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\mvrow.exe
 ##$CUREXP= <row>
-##$DATPATH= <C:/Bruker/TopSpin4.4.0/data/Hendel/nmr>
+##$DATPATH= <C:/Bruker/TopSpin4.4.0/data/user/nmr>
 ##$EXPNO= 13
-##$NAME= <AA.1.4.2C acetylN3>
+##$NAME= <sample>
 ##$PROCNO= 1
 ##$PROCNO2= 960
 ##END=

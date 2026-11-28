@@ -3,9 +3,9 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 10	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2025-09-17 15:10:44.480 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/CHEM 3200H/nmr/Noah and Demari DPPE/10/acqus
+##OWNER= user
+$$ 2025-09-17 15:10:44.480 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/acqus
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\xwish3.exe
 ##$ACQT0= -1.29642131330805
 ##$AMP= (0..31)

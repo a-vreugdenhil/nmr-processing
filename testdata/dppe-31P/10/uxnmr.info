@@ -5,7 +5,7 @@ Path         : /opt/topspin/conf/instr/spect/uxnmr.info
 Date         : Thu Aug  8 18:32:18 2024
 Release      : TopSpin 4.4.0
 Installed in : /opt/topspin
-Host         : BladeEpu
+Host         : instrument
 OS           : CentOS Linux release 7.2.1511 (Core) 
 SPECTR-OS    : Version 4.4.180.20240301
 CPU          : Intel(R) Core(TM) i5-8400H CPU @ 2.50GHz (8 cores at 3900 MHz with Hyperthreading)
@@ -14,7 +14,7 @@ System       : Avance Neo 400 NMR spectrometer
 1H-frequency : 400.3 MHz
 Description  : Avance
 Bruker Order : Z165468_00856
-Configured in: BladeEpu:/opt/topspin/conf/instr/spect
+Configured in: instrument:/opt/topspin/conf/instr/spect
 
 AQ-Rack:
 - SCU: AV4I SCU SYSTEM CONTROL UNIT Z162978/02219 ECL 02.01

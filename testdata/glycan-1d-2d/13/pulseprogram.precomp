@@ -1,7 +1,7 @@
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 1 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 # 1 "<built-in>"
 # 1 "<command-line>"
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 1 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 ;hsqcedetgpsp.3
 ;avance-version (20/03/03)
 ;HSQC
@@ -27,7 +27,7 @@
 ;$COMMENT=
 
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl" 1
 ;Avance4.incl
 ;   for AV 4
 ;
@@ -37,31 +37,31 @@
 ;$COMMENT=
 
 
-# 19 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
+# 19 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
 ;setrtp0 denotes TimingController
 
 
-# 50 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
-# 51 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
+# 50 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
+# 51 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
 
 
-# 63 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
-# 89 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
-# 90 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
+# 63 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
+# 89 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
+# 90 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
 
 
-# 123 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
+# 123 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
 ;#define LOWQ
 ;#define HIGHQ
 
 
 ;#define MIX_UP
 ;#define MIX_DOWN
-# 136 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Avance.incl"
+# 136 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Avance.incl"
 ;$Id:$
-# 27 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3" 2
+# 27 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3" 2
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Grad.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Grad.incl" 1
 ;Grad4.incl  -  include file for Gradient Spectroscopy
 ;   for AV 4
 ;
@@ -70,15 +70,15 @@
 ;$CLASS=Common Incl
 ;$COMMENT=
 
-# 26 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Grad.incl"
+# 26 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Grad.incl"
 define list<gradient> EA=<EA>
 
 
-# 30 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Grad.incl"
+# 30 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Grad.incl"
 ;$Id:$
-# 28 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3" 2
+# 28 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3" 2
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Delay.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Delay.incl" 1
 ;Delay.incl  -  include file for commonly used delays
 ;
 ;version (13/08/07)
@@ -86,7 +86,7 @@ define list<gradient> EA=<EA>
 ;$CLASS=Common Incl
 ;$COMMENT=
 
-# 9 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Delay.incl"
+# 9 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Delay.incl"
 ;general delays
 
 define delay DELTA
@@ -117,7 +117,7 @@ define delay TAU6
 define delay TAU7
 define delay TAU8
 define delay TAU9
-# 40 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Delay.incl"
+# 40 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Delay.incl"
 define delay INCR1
 define delay INCR2
 define delay INCR3
@@ -127,7 +127,7 @@ define delay INCR6
 
 
 ;delays for centering pulses
-# 50 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Delay.incl"
+# 50 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Delay.incl"
 define delay CEN_HN1
 define delay CEN_HN2
 define delay CEN_HN3
@@ -146,7 +146,7 @@ define delay CEN_CP2
 
 
 ;loop counters
-# 69 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Delay.incl"
+# 69 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Delay.incl"
 define loopcounter COUNTER
 define loopcounter SCALEF
 define loopcounter FACTOR1
@@ -157,20 +157,20 @@ define loopcounter FACTOR5
 define loopcounter FACTOR6
 
 
-# 80 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/Delay.incl"
+# 80 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/Delay.incl"
 ;$Id:$
-# 29 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3" 2
+# 29 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3" 2
 
 
 "p2=p1*2"
 "d4=1s/(cnst2*4)"
 "d11=30m"
-# 36 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 36 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 "d0=3u"
 
 "in0=inf1/2"
 
-# 41 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 41 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 "DELTA=d21-p16-d16-p2-d0*2-p3*2/PI"
 "DELTA1=d4-p16-d16-larger(p2,p14)/2-de-8u"
 "DELTA2=d4-larger(p2,p14)/2"
@@ -180,7 +180,7 @@ define loopcounter FACTOR6
 
 "acqt0=0"
 baseopt_echo
-# 1 "mc_line 52 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3 exp. def. part of mc cmd. before ze"
+# 1 "mc_line 52 file /root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3 exp. def. part of mc cmd. before ze"
 ; dimension 2D; AQ_mode  (F1) Echo-Antiecho
 define delay MCWRK
 define delay MCREST
@@ -196,10 +196,10 @@ define loopcounter ST1CNT
 "ST1CNT = max( 1 , trunc(td1 / 2))"
 "MCREST = d1 - d1"
 "MCWRK = 0.076923*d1"
-# 52 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
-# 52 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 52 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
+# 52 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 1 ze
-# 1 "mc_line 52 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3 exp. def. of mc cmd. after ze"
+# 1 "mc_line 52 file /root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3 exp. def. of mc cmd. after ze"
 LBLAV, MCWRK
       "d0=d0orig + t1loop * in0 "
       "phval3 = (t1loop * 180)%360"
@@ -211,14 +211,14 @@ LBLAV, MCWRK
       MCWRK
       "phval0 = ph1loop * 1"
       MCWRK setgrad EA
-# 53 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 53 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
   d11 pl12:f2
-# 1 "mc_line 54 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3 exp. start label for mc cmd."
+# 1 "mc_line 54 file /root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3 exp. start label for mc cmd."
 2 MCWRK  * 6 do:f2
 LBLF1, MCWRK  * 6
 LBLST1, MCWRK 
   MCREST
-# 55 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 55 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 3 (p1 ph1)
   DELTA2 pl0:f2
   4u
@@ -227,7 +227,7 @@ LBLST1, MCWRK
   DELTA2 pl2:f2 setrtp0|0 ctrlgrad 0
 
 
-# 66 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 66 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
   (p1 ph2) 
 
   (p3 ph3):f2
@@ -255,7 +255,7 @@ LBLST1, MCWRK
   DELTA1 pl12:f2
   4u setrtp0^0 ctrlgrad 4047
   go=2 ph31 cpd2:f2
-# 1 "mc_line 93 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3 exp. mc cmd. in line"
+# 1 "mc_line 93 file /root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3 exp. mc cmd. in line"
   MCWRK  do:f2 wr #0 if #0 zd 
 
   "ph1loop+=1 * (1 - kronecker_delta(1 , td1) )"
@@ -289,10 +289,10 @@ LBLST1, MCWRK
   "ph1loop=0"
   MCWRK rf #0
   lo to LBLAV times tdav
-# 95 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 95 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 exit
    
-# 98 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 98 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 ph1=0 
 ph2=1
 ph3=0 2
@@ -340,7 +340,7 @@ ph31=2 0 2 0 0 2 0 2
 ;for z-only gradients:
 ;gpz1: 80%
 ;gpz2: 20.1% for C-13, 8.1% for N-15
-# 146 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 146 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 ;use gradient files:   
 ;gpnam1: SMSQ10.100
 ;gpnam2: SMSQ10.100
@@ -352,5 +352,5 @@ ph31=2 0 2 0 0 2 0 2
 ;TRIMP: to use trimpulse p28@pl1 start experiment with
 ;          option -DTRIMP (eda: ZGOPTNS)
                                           ;preprocessor-flags-end
-# 160 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/13/lists/pp/hsqcedetgpsp.3"
+# 160 "/root/.topspin-instrument/local_acqu/sample/13/lists/pp/hsqcedetgpsp.3"
 ;$Id:$

@@ -3,9 +3,9 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 10	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2025-09-17 15:10:45.480 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/CHEM 3200H/nmr/Noah and Demari DPPE/10/pdata/1/procs
+##OWNER= user
+$$ 2025-09-17 15:10:45.480 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/pdata/1/procs
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\peak.exe
 ##$ABSF1= 152.9983
 ##$ABSF2= -252.9982

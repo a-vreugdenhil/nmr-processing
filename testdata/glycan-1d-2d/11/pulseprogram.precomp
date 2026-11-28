@@ -1,7 +1,7 @@
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 1 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 # 1 "<built-in>"
 # 1 "<command-line>"
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 1 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 ;cosygpppqf
 ;avance-version (12/01/11)
 ;2D homonuclear shift correlation
@@ -16,7 +16,7 @@
 ;$RECOMMEND=y
 
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl" 1
 ;Avance4.incl
 ;   for AV 4
 ;
@@ -26,31 +26,31 @@
 ;$COMMENT=
 
 
-# 19 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
+# 19 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
 ;setrtp0 denotes TimingController
 
 
-# 50 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
-# 51 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
+# 50 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
+# 51 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
 
 
-# 63 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
-# 89 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
-# 90 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
+# 63 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
+# 89 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
+# 90 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
 
 
-# 123 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
+# 123 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
 ;#define LOWQ
 ;#define HIGHQ
 
 
 ;#define MIX_UP
 ;#define MIX_DOWN
-# 136 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Avance.incl"
+# 136 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Avance.incl"
 ;$Id:$
-# 16 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf" 2
+# 16 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf" 2
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Grad.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Grad.incl" 1
 ;Grad4.incl  -  include file for Gradient Spectroscopy
 ;   for AV 4
 ;
@@ -59,24 +59,24 @@
 ;$CLASS=Common Incl
 ;$COMMENT=
 
-# 26 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Grad.incl"
+# 26 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Grad.incl"
 define list<gradient> EA=<EA>
 
 
-# 30 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/Grad.incl"
+# 30 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/Grad.incl"
 ;$Id:$
-# 17 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf" 2
+# 17 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf" 2
 
 
 "d11=30m"
 "d12=20u"
 "d13=4u"
-# 24 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 24 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 "in0=inf1"
 
 "d0=3u"
 
-# 1 "mc_line 29 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf exp. def. part of mc cmd. before ze"
+# 1 "mc_line 29 file /root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf exp. def. part of mc cmd. before ze"
 ; dimension 2D; AQ_mode  (F1) QF
 define delay MCWRK
 define delay MCREST
@@ -92,18 +92,18 @@ define loopcounter ST1CNT
 "ST1CNT = max( 1 , trunc(td1 / 1))"
 "MCREST = d11 - d11"
 "MCWRK = 0.500000*d11"
-# 29 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
-# 29 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 29 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
+# 29 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 1 ze
-# 1 "mc_line 29 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf exp. def. of mc cmd. after ze"
+# 1 "mc_line 29 file /root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf exp. def. of mc cmd. after ze"
 LBLAV, MCWRK
       "d0=d0orig + t1loop * in0 "
-# 30 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
-# 1 "mc_line 30 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf exp. start label for mc cmd."
+# 30 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
+# 1 "mc_line 30 file /root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf exp. start label for mc cmd."
 2 MCWRK 
 LBLST1, MCWRK
   MCREST
-# 31 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 31 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 
 3 d12 pl10:f1
   p17 ph3
@@ -121,7 +121,7 @@ LBLST1, MCWRK
   d16
   4u setrtp0^0 ctrlgrad 4047
   go=2 ph31
-# 1 "mc_line 48 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf exp. mc cmd. in line"
+# 1 "mc_line 48 file /root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf exp. mc cmd. in line"
   MCWRK  wr #0 if #0 zd 
 
   "t1loop+=1 * (1 - kronecker_delta(1 , td1) )"
@@ -131,9 +131,9 @@ LBLST1, MCWRK
   "t1loop=0"
   MCWRK rf #0
   lo to LBLAV times tdav
-# 49 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 49 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 exit
-# 52 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 52 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 ph1=0 2
 ph2=0 0 2 2
 ph3=0
@@ -160,7 +160,7 @@ ph31=0 2
 ;ds: 16
 ;td1: number of experiments
 ;FnMODE: QF
-# 79 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 79 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 ;use gradient ratio:	gp 1
 ;			  10
 
@@ -169,5 +169,5 @@ ph31=0 2
 
 ;use gradient files:   
 ;gpnam1: SMSQ10.100
-# 90 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/11/lists/pp/cosygpppqf"
+# 90 "/root/.topspin-instrument/local_acqu/sample/11/lists/pp/cosygpppqf"
 ;$Id:$

@@ -3,9 +3,9 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 15	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2024-09-23 15:38:35.694 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/Hendel/nmr/AA.1.4.2C acetylN3/11/acqu
+##OWNER= user
+$$ 2024-09-23 15:38:35.694 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/11/acqu
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\acqdataserver.exe
 ##$ACQT0= 0
 ##$AMP= (0..31)
