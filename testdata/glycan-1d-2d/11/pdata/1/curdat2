@@ -3,14 +3,14 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 4	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2024-09-23 15:43:23.958 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/Hendel/nmr/AA.1.4.2C acetylN3/11/pdata/1/curdat2
+##OWNER= user
+$$ 2024-09-23 15:43:23.958 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/11/pdata/1/curdat2
 $$ process C:\Bruker\TopSpin4.4.0\prog\au\bin\proc_2dsym.exe
 ##$CUREXP= <>
 ##$DATPATH= <>
-##$DATPATH2= <C:/Bruker/TopSpin4.4.0/data/Hendel/nmr>
-##$DATPATH3= <C:/Bruker/TopSpin4.4.0/data/Hendel/nmr>
+##$DATPATH2= <C:/Bruker/TopSpin4.4.0/data/user/nmr>
+##$DATPATH3= <C:/Bruker/TopSpin4.4.0/data/user/nmr>
 ##$DETAILS= <>
 ##$DU= </u>
 ##$DU2= <C:\Bruker\TopSpin4.4.0>
@@ -19,8 +19,8 @@ $$ process C:\Bruker\TopSpin4.4.0\prog\au\bin\proc_2dsym.exe
 ##$EXPNO2= 10
 ##$EXPNO3= 10
 ##$NAME= <>
-##$NAME2= <AA.1.4.2C acetylN3>
-##$NAME3= <AA.1.4.2C acetylN3>
+##$NAME2= <sample>
+##$NAME3= <sample>
 ##$PROCNO= 1
 ##$PROCNO2= 1
 ##$PROCNO3= 1
@@ -28,6 +28,6 @@ $$ process C:\Bruker\TopSpin4.4.0\prog\au\bin\proc_2dsym.exe
 ##$SCALE3= 1
 ##$TYPE= <nmr>
 ##$USER= <>
-##$USER2= <Hendel>
+##$USER2= <user>
 ##$USER3= <>
 ##END=

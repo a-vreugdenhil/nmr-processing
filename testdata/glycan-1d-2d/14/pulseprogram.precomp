@@ -1,7 +1,7 @@
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 1 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
 # 1 "<built-in>"
 # 1 "<command-line>"
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 1 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
 ;jmod
 ;avance-version (20/06/17)
 ;J-modulated spin-echo for X-nuclei coupled to H-1 to determine
@@ -14,7 +14,7 @@
 ;$COMMENT=
 
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl" 1
 ;Avance4.incl
 ;   for AV 4
 ;
@@ -24,31 +24,31 @@
 ;$COMMENT=
 
 
-# 19 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
+# 19 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
 ;setrtp0 denotes TimingController
 
 
-# 50 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
-# 51 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
+# 50 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
+# 51 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
 
 
-# 63 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
-# 89 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
-# 90 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
+# 63 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
+# 89 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
+# 90 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
 
 
-# 123 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
+# 123 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
 ;#define LOWQ
 ;#define HIGHQ
 
 
 ;#define MIX_UP
 ;#define MIX_DOWN
-# 136 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Avance.incl"
+# 136 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Avance.incl"
 ;$Id:$
-# 14 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod" 2
+# 14 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod" 2
 
-# 1 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Delay.incl" 1
+# 1 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Delay.incl" 1
 ;Delay.incl  -  include file for commonly used delays
 ;
 ;version (13/08/07)
@@ -56,7 +56,7 @@
 ;$CLASS=Common Incl
 ;$COMMENT=
 
-# 9 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Delay.incl"
+# 9 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Delay.incl"
 ;general delays
 
 define delay DELTA
@@ -87,7 +87,7 @@ define delay TAU6
 define delay TAU7
 define delay TAU8
 define delay TAU9
-# 40 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Delay.incl"
+# 40 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Delay.incl"
 define delay INCR1
 define delay INCR2
 define delay INCR3
@@ -97,7 +97,7 @@ define delay INCR6
 
 
 ;delays for centering pulses
-# 50 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Delay.incl"
+# 50 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Delay.incl"
 define delay CEN_HN1
 define delay CEN_HN2
 define delay CEN_HN3
@@ -116,7 +116,7 @@ define delay CEN_CP2
 
 
 ;loop counters
-# 69 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Delay.incl"
+# 69 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Delay.incl"
 define loopcounter COUNTER
 define loopcounter SCALEF
 define loopcounter FACTOR1
@@ -127,34 +127,34 @@ define loopcounter FACTOR5
 define loopcounter FACTOR6
 
 
-# 80 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/Delay.incl"
+# 80 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/Delay.incl"
 ;$Id:$
-# 15 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod" 2
+# 15 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod" 2
 
 
 "p2=p1*2"
 "d20=1s/(cnst2*cnst11)"
-# 21 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 21 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
 "DELTA=p1*4/3.1416"
 
 
-# 1 "mc_line 24 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod exp. def. part of mc cmd. before ze"
+# 1 "mc_line 24 file /root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod exp. def. part of mc cmd. before ze"
 ; dimension 1D; AQ_mode 
 define delay MCWRK
 define delay MCREST
 "MCREST = 30m - 30m"
 "MCWRK = 0.333333*30m"
-# 24 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 24 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
 1 ze
-# 1 "mc_line 24 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod exp. def. of mc cmd. after ze"
-# 25 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 1 "mc_line 24 file /root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod exp. def. of mc cmd. after ze"
+# 25 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
   30m pl12:f2 
   30m cpd2:f2
-# 1 "mc_line 27 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod exp. start label for mc cmd."
+# 1 "mc_line 27 file /root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod exp. start label for mc cmd."
 2 MCWRK  * 2
 LBLF0, MCWRK
   MCREST
-# 28 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 28 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
   d1
   4u do:f2
   p1 ph1
@@ -163,15 +163,15 @@ LBLF0, MCWRK
   d20 cpd2:f2
   DELTA
   go=2 ph31
-# 1 "mc_line 36 file /root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod exp. mc cmd. in line"
+# 1 "mc_line 36 file /root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod exp. mc cmd. in line"
   MCWRK wr #0
   MCWRK zd
   lo to LBLF0 times td0
 
-# 37 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 37 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
   d20 do:f2
 exit
-# 41 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 41 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
 ph1=0 0 0 0 1 1 1 1 2 2 2 2 3 3 3 3
 ph2=0 2 1 3 1 3 2 0 1 3 2 0 2 0 1 3
 ph31=0 0 2 2 1 1 3 3
@@ -191,5 +191,5 @@ ph31=0 0 2 2 1 1 3 3
 ;ds: 4
 ;cpd2: decoupling according to sequence defined by cpdprg2
 ;pcpd2: f2 channel - 90 degree pulse for decoupling sequence
-# 63 "/root/.topspin-BladeEpu/local_acqu/AA.1.4.2C acetylN3/14/lists/pp/jmod"
+# 63 "/root/.topspin-instrument/local_acqu/sample/14/lists/pp/jmod"
 ;$Id:$

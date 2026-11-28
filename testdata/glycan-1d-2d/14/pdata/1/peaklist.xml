@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PeakList>
   <PeakList1D>
-    <PeakList1DHeader creator="nmrsu" date="2024-09-23T16:20:27.619-04:00" expNo="14" name="AA.1.4.2C acetylN3" owner="" procNo="1" source="C:/Bruker/TopSpin4.4.0/data/Hendel/nmr">
+    <PeakList1DHeader creator="user" date="2024-09-23T16:20:27.619-04:00" expNo="14" name="sample" owner="" procNo="1" source="C:/Bruker/TopSpin4.4.0/data/user/nmr">
       <PeakPickDetails>F1=218.272293ppm, F2=-18.272359ppm, MI=0.00cm, MAXI=10000.00cm, PC=1.400
       </PeakPickDetails>
     </PeakList1DHeader>

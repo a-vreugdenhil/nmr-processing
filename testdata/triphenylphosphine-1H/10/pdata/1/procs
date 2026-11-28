@@ -3,9 +3,9 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 10	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2024-09-18 16:15:11.845 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/CHEM 3200H/nmr/2024 triphenylphosphine reference/10/pdata/1/procs
+##OWNER= user
+$$ 2024-09-18 16:15:11.845 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/pdata/1/procs
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\peak.exe
 ##$ABSF1= 16.41322
 ##$ABSF2= -4.063227

@@ -3,9 +3,9 @@
 ##DATATYPE= Parameter Values
 ##NPOINTS= 12	$$ modification sequence number
 ##ORIGIN= Bruker BioSpin GmbH & Co. KG
-##OWNER= nmrsu
-$$ 2024-09-18 16:15:09.088 -0400  nmrsu@CZC32574FZ
-$$ C:/Bruker/TopSpin4.4.0/data/CHEM 3200H/nmr/2024 triphenylphosphine reference/10/acqu
+##OWNER= user
+$$ 2024-09-18 16:15:09.088 -0400  user@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/acqu
 $$ process C:\Bruker\TopSpin4.4.0\prog\mod\acqdataserver.exe
 ##$ACQT0= 0
 ##$AMP= (0..31)
