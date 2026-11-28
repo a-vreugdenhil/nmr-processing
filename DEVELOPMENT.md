@@ -20,6 +20,7 @@ fluent in git**, so git instructions must be explicit, step by step.
 |---|---|
 | 1D engine (FT, windows, phasing, referencing, baseline, peaks, integration) | Done, validated against TopSpin |
 | GUI (PySide6 + matplotlib): Process and Analyze tabs, sessions, exports | Done |
+| 1D adjustments round 1 (pivot line, slider feel, height fit, integral display, J tool) | Done |
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
 | 2D processing | **Not implemented**; recipes proven in scratch (section 6) |
@@ -27,7 +28,7 @@ fluent in git**, so git instructions must be explicit, step by step.
 | macOS testing on real student machines | Not started |
 | User guide | Not started |
 
-Test suite: about 130 tests, about 25 s. Run `pytest -ra`.
+Test suite: about 220 tests, about 1 minute. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -45,7 +46,8 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `baseline.py` | `find_baseline_points`, `fit_baseline` (Chebyshev), `correct_baseline`, `baseline_noise` |
 | `peaks.py` | `Peak`, `pick_peaks` (prominence + SNR, parabolic interpolation) |
 | `integration.py` | `Integral`, `integrate`, `normalize_integrals`, `find_integral_regions`, `integral_trace` |
-| `export.py` | `peaks_to_csv`, `integrals_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`) |
+| `coupling.py` | `Coupling`, `Multiplet`, `nearest_line`, `multiplet_lines`, `analyse_multiplet` (d/t/q/quint/sext/sept and dd), `hz_per_point` |
+| `export.py` | `peaks_to_csv`, `integrals_to_csv`, `couplings_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`) |
 | `anonymize.py` | strips names from TopSpin headers and audit trails (test data only) |
 | `gui/app.py` | `main`; accepts a data folder or a `.nmrproc` file as argument |
 | `gui/main_window.py` | `MainWindow`: tabs, interaction modes, sessions, exports |
@@ -76,13 +78,24 @@ Bruker/TopSpin conventions (all validated against TopSpin output):
   pivot on tallest peak.
 
 Session files (`.nmrproc`, JSON, `version: 1`): settings, reference value,
-regions, view limits, `data_path` (absolute) and `data_path_relative`.
+regions, couplings (optional key; older files without it still open), view limits,
+`data_path` (absolute) and `data_path_relative`.
 Validated before applying; written atomically. Relative path must not be
 computed across Windows drives (this caused a CI failure; see tests).
 
-GUI behaviour: modes (pivot / reference / integrate) show a yellow banner;
-Esc cancels; toolbar zoom/pan is auto-released when a mode starts; integral
-edges are draggable; peak picking has a pixel tolerance.
+GUI behaviour: modes (pivot / reference / integrate / coupling / multiplet) show
+a yellow banner; Esc cancels; toolbar zoom/pan is auto-released when a mode
+starts; integral edges are draggable; peak picking has a pixel tolerance.
+- Pivot line is visible only in pivot mode or for 2 s after the phase last
+  changed (longer while a slider is held).
+- Phase sliders span the full panel width (spin box beside the label): about
+  20% less sensitive than before, same range.
+- Height fit runs in the `xlim_changed` callback **and** again from a 0 ms
+  timer, because matplotlib's zoom/pan/home set the y range after the x range.
+- Integral range boxes are drawn only in integrate mode; `show_integrals`
+  hides curves and values. `integral_snr` is used only by "Suggest ranges"
+  (changing it does not replace existing ranges).
+- J in Hz = delta ppm x BF1 (the ppm axis is built from BF1).
 
 ## 5. Test data (`testdata/`, all anonymized)
 
@@ -175,7 +188,8 @@ GUI tests offscreen.
 
 ## 9. To-do (suggested order)
 
-1. 1D feature adjustments (Andrew's list, to be brought to the next chat).
+1. ~~1D feature adjustments, round 1~~ (done: pivot line, slider sensitivity,
+   height fit, integral show/hide and boxes, J tool, integral threshold).
 2. 2D engine (`processing2d.py` or similar): COSY and edited HSQC from
    section 6, with tests against `pdata/1/2rr`; then contour GUI, 2D phasing,
    peak picking. Linear prediction should be a visible option, default on.

@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from nmrproc.baseline import correct_baseline
+from nmrproc.coupling import Coupling
 from nmrproc.data import FID, Spectrum
 from nmrproc.integration import Integral, find_integral_regions, integrate, normalize_integrals
 from nmrproc.io import load_fid_1d
@@ -56,6 +57,9 @@ class Settings:
     reference_shift: float = 0.0  # ppm added to the axis by referencing
     show_peaks: bool = True
     peak_snr: float = 6.0
+    show_integrals: bool = True
+    integral_snr: float = 5.0  # signal-to-noise needed for 'Suggest ranges' to find a signal
+    show_couplings: bool = True
 
 
 @dataclass
@@ -75,6 +79,7 @@ class Session:
         self.data_path: Path | None = None
         self.settings = Settings()
         self.regions: list[Region] = []
+        self.couplings: list[Coupling] = []
         self.reference_value = 1.0
 
     @property
@@ -87,6 +92,7 @@ class Session:
         self.data_path = Path(path).resolve()
         self.settings = Settings()
         self.regions = []
+        self.couplings = []
         self.reference_value = 1.0
         self.settings.pivot = self._tallest_peak_fraction()
         return self.fid
@@ -102,8 +108,9 @@ class Session:
                     for f in fields(Settings)}
         regions = [{"start_ppm": float(r.start_ppm), "end_ppm": float(r.end_ppm),
                     "reference": bool(r.reference)} for r in self.regions]
+        couplings = [{"ppm_a": float(c.ppm_a), "ppm_b": float(c.ppm_b)} for c in self.couplings]
         return {"settings": settings, "reference_value": float(self.reference_value),
-                "regions": regions}
+                "regions": regions, "couplings": couplings}
 
     @property
     def si(self) -> int:
@@ -195,6 +202,9 @@ class Session:
         for region in self.regions:  # integration ranges follow the peaks they enclose
             region.start_ppm += shift
             region.end_ppm += shift
+        for coupling in self.couplings:  # and so do J-coupling measurements
+            coupling.ppm_a += shift
+            coupling.ppm_b += shift
 
     # ---- integration ranges ------------------------------------------------------------
 
@@ -245,7 +255,8 @@ class Session:
 
     def auto_regions(self, spectrum: Spectrum) -> None:
         """Replace the integration ranges with ones suggested from the signals present."""
-        self.regions = [Region(a, b) for a, b in find_integral_regions(spectrum)]
+        found = find_integral_regions(spectrum, snr=self.settings.integral_snr)
+        self.regions = [Region(a, b) for a, b in found]
 
     def set_reference_region(self, index: int, value: float) -> None:
         """Make integral ``index`` the reference, with the given value (e.g. 3.00 for a CH3)."""
@@ -266,3 +277,24 @@ class Session:
         if results[which].area == 0:
             return results  # nothing to scale by; values stay at zero
         return normalize_integrals(results, which=which, value=self.reference_value)
+
+    # ---- J couplings -------------------------------------------------------------------
+
+    def add_coupling(self, ppm_a: float, ppm_b: float) -> Coupling | None:
+        """Record the splitting between two lines; None if they are the same line."""
+        if abs(ppm_a - ppm_b) < 1e-9:
+            return None
+        coupling = Coupling(max(ppm_a, ppm_b), min(ppm_a, ppm_b))
+        self.couplings.append(coupling)
+        self.couplings.sort(key=lambda c: -c.ppm_a)
+        return coupling
+
+    def remove_coupling(self, index: int) -> None:
+        del self.couplings[index]
+
+    def clear_couplings(self) -> None:
+        self.couplings = []
+
+    def coupling_hz(self, coupling: Coupling) -> float:
+        """The splitting in Hz (the ppm axis is built from BF1, so that converts exactly)."""
+        return coupling.hz(self.fid.bf_mhz)

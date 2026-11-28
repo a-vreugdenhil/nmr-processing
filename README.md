@@ -37,8 +37,9 @@ Choose the Bruker *experiment* folder, the one that directly contains `fid` and 
 
 **Process tab:** window function (none, exponential, Gaussian resolution enhancement, sine
 bell, squared sine bell; a short explanation is shown for each), zero filling, manual and
-automatic phasing (the dotted red line is the pivot for first-order phase; tick "Click
-spectrum to set pivot" and click a peak to move it), and baseline correction.
+automatic phasing (while you adjust the phase, a dotted red line marks the pivot for
+first-order phase; tick "Click spectrum to set pivot" and click a peak to move it), and baseline
+correction. "Fit height to visible region" rescales the plot after every zoom or pan.
 
 **Analyze tab:**
 - *Chemical-shift reference:* click a peak and choose a standard (for example CDCl3 at 7.26 ppm)
@@ -46,24 +47,34 @@ spectrum to set pivot" and click a peak to move it), and baseline correction.
 - *Peaks:* labels with an adjustable signal-to-noise threshold.
 - *Integrals:* "Draw integrals", then drag across a peak or multiplet to add a range, drag a
   range's edge to adjust it, or click inside a range to select it. "Suggest ranges" proposes
-  ranges automatically. Select a row and set it to a known value (for example 3.00 for a CH3)
-  to calibrate the others.
+  ranges automatically, using its own signal-to-noise threshold (raise it to skip small
+  impurity peaks). Select a row and set it to a known value (for example 3.00 for a CH3)
+  to calibrate the others. "Show integrals" hides or shows the integral curves; the shaded
+  range boxes appear only while "Draw integrals" is on.
+- *J coupling:* "Measure J" then click two lines: the splitting is listed in Hz and drawn on the
+  spectrum (labels can be hidden). "Analyse multiplet" then drag across one multiplet: its lines
+  and spacings are listed, and simple first-order patterns (d, t, q, quintet, sextet, septet,
+  dd) are recognised with their J values. The digital resolution (Hz per point) is shown as a
+  guide to precision.
 
-A yellow banner above the plot shows which click mode is active (pivot, reference or integrate);
+A yellow banner above the plot shows which click mode is active (pivot, reference, integrate,
+J or multiplet);
 press Esc to leave it. Starting a mode switches off the toolbar's zoom/pan tool, which would
 otherwise swallow the clicks.
 
 ## Saving your work
 
 - **Save session / Open session** (File menu, Ctrl+S): a session file (`.nmrproc`) records your
-  processing choices, chemical-shift reference, integrals and zoom, and where the data folder is.
+  processing choices, chemical-shift reference, integrals, J couplings and zoom, and where the
+  data folder is.
   It does not contain the data. Reopening it restores everything, and you can also double-click
   it in the file dialog, drag it onto the window, or run `python -m nmrproc my_lab.nmrproc`.
   Keep the session file and the data folder together (for example both in one folder): the
   session finds its data relative to its own location, so the folder can be moved or copied to
   another computer. If the data cannot be found, the program asks you to locate the folder.
 - **Export processed spectrum (CSV):** ppm and intensity of the spectrum as currently processed,
-  for plotting in Excel, Origin or Python. Peak lists and integrals can be exported too.
+  for plotting in Excel, Origin or Python. Peak lists, integrals and J couplings can be exported
+  too.
 - A `*` in the window title means there are unsaved changes; closing the window or opening other
   data then asks whether to save them first.
 - Session files are plain text (JSON), so they are safe to keep in version control or email.
@@ -104,7 +115,8 @@ to `process_1d(..., p0=..., p1=...)`.
 - `src/nmrproc/baseline.py` – baseline correction and noise estimation
 - `src/nmrproc/peaks.py` – peak picking
 - `src/nmrproc/integration.py` – integration ranges, integrals, integral curves
-- `src/nmrproc/export.py` – CSV export of peaks, integrals and spectra
+- `src/nmrproc/coupling.py` – J-coupling measurement and first-order multiplet analysis
+- `src/nmrproc/export.py` – CSV export of peaks, integrals, J couplings and spectra
 - `src/nmrproc/anonymize.py` – removes user, computer and sample names from Bruker test data
 - `src/nmrproc/gui/` – user interface, kept separate from the processing code: `session.py`
   (settings and pipeline, no Qt), `sessionfile.py` (save/reopen sessions, no Qt),

@@ -40,3 +40,12 @@ def spectrum_to_csv(path, spectrum: Spectrum, imaginary: bool = False) -> None:
             writer.writerow(["ppm", "intensity"])
             for ppm, value in zip(spectrum.ppm, spectrum.data):
                 writer.writerow([f"{ppm:.6f}", f"{value.real:.6g}"])
+
+
+def couplings_to_csv(path, couplings, sf_mhz: float) -> None:
+    """Write J-coupling measurements (the two line positions and the splitting in Hz) as CSV."""
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["ppm_a", "ppm_b", "j_hz"])
+        for c in couplings:
+            writer.writerow([f"{c.ppm_a:.5f}", f"{c.ppm_b:.5f}", f"{c.hz(sf_mhz):.3f}"])

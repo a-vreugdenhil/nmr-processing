@@ -241,3 +241,37 @@ def test_moving_an_edge_past_a_neighbour_keeps_the_list_sorted_and_the_reference
     starts = [r.start_ppm for r in session.regions]
     assert starts == sorted(starts, reverse=True)
     assert session.regions[new_index].reference  # the reference flag travels with the range
+
+
+def test_couplings_are_measured_in_hz_and_follow_referencing():
+    session = loaded_session()
+    coupling = session.add_coupling(7.30, 7.32)
+    assert (coupling.ppm_a, coupling.ppm_b) == (7.32, 7.30)
+    assert session.coupling_hz(coupling) == pytest.approx(0.02 * session.fid.bf_mhz)
+    assert session.add_coupling(7.0, 7.0) is None
+    session.reference_to(7.30, 7.26)
+    assert coupling.ppm_a == pytest.approx(7.28) and coupling.ppm_b == pytest.approx(7.26)
+    assert session.coupling_hz(coupling) == pytest.approx(0.02 * session.fid.bf_mhz)
+
+
+def test_couplings_can_be_removed_and_are_reset_on_load():
+    session = loaded_session()
+    session.add_coupling(7.30, 7.32)
+    session.add_coupling(1.50, 1.52)
+    session.remove_coupling(0)
+    assert [c.ppm_a for c in session.couplings] == [1.52]
+    session.load(PATH)
+    assert session.couplings == []
+
+
+def test_integral_threshold_controls_suggested_ranges():
+    session = loaded_session()
+    session.auto_phase()
+    session.settings.baseline = True
+    spec = session.spectrum()
+    session.settings.integral_snr = 5.0
+    session.auto_regions(spec)
+    many = len(session.regions)
+    session.settings.integral_snr = 200.0
+    session.auto_regions(spec)
+    assert 1 <= len(session.regions) < many

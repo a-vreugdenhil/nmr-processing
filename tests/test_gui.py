@@ -685,3 +685,193 @@ def test_loading_new_data_forgets_the_old_session_file(window, tmp_path):
     window.save_session_as(tmp_path / "first.nmrproc")
     assert window.load_path(PATH)
     assert window._session_path is None and not window._is_dirty()
+
+
+# ---- 1D adjustments: pivot line, slider width, height fit, integral display, J couplings -------
+
+GLYCAN = PATH.parent.parent / "glycan-1d-2d" / "10"
+
+
+def test_pivot_line_shows_only_while_phasing(window):
+    assert not window._pivot_line.get_visible()  # not phasing: hidden
+    window.pivot_check.setChecked(True)
+    assert window._pivot_line.get_visible()
+    window.pivot_check.setChecked(False)
+    assert not window._pivot_line.get_visible()
+    window.p0_slider.spin.setValue(window.p0_slider.value() + 5.0)
+    assert window._pivot_line.get_visible()  # just adjusted the phase
+    window._end_phasing()  # what the timer does once the phase is left alone
+    assert not window._pivot_line.get_visible()
+    window.auto_phase_button.click()
+    assert window._pivot_line.get_visible() and window._pivot_timer.isActive()
+
+
+def test_pivot_line_stays_while_a_slider_is_held(window, monkeypatch):
+    window.p1_slider.spin.setValue(10.0)
+    monkeypatch.setattr(window.p1_slider.slider, "isSliderDown", lambda: True)
+    window._end_phasing()
+    assert window._pivot_line.get_visible()
+
+
+def test_phase_sliders_use_the_full_width(window):
+    for slider in (window.p0_slider, window.p1_slider):
+        assert slider.slider.width() >= 0.95 * slider.width()
+
+
+def test_height_fit_survives_the_zoom_tool(window, qapp):
+    window.auto_phase_button.click()
+    full_top = window.ax.get_ylim()[1]
+    # The zoom tool sets the x range and then its own y range from the box that was drawn.
+    window.ax.set_xbound(1.2, 2.0)
+    window.ax.set_ybound(-0.5 * full_top, 0.9 * full_top)
+    qapp.processEvents()
+    assert window.ax.get_ylim()[1] < 0.1 * full_top
+
+
+def test_height_fit_after_a_real_zoom_drag(window, qapp):
+    window.auto_phase_button.click()
+    full_top = window.ax.get_ylim()[1]
+    window.toolbar.zoom()
+    start, end = canvas_point(window, 2.0, 0.9), canvas_point(window, 1.2, 0.6)
+    QTest.mousePress(window.canvas, LEFT, NO_MODIFIER, start)
+    QTest.mouseMove(window.canvas, end)
+    QTest.mouseRelease(window.canvas, LEFT, NO_MODIFIER, end)  # box well above the small peak
+    qapp.processEvents()
+    window.toolbar.zoom()
+    lo, hi = sorted(window.ax.get_xlim())
+    assert 1.1 < lo and hi < 2.1
+    assert window.ax.get_ylim()[1] < 0.1 * full_top
+
+
+def test_height_fit_unchecked_keeps_the_zoom_box_height(window, qapp):
+    window.auto_phase_button.click()
+    window.autofit_check.setChecked(False)
+    window.ax.set_xbound(1.2, 2.0)
+    window.ax.set_ybound(-1.0, 123.0)
+    qapp.processEvents()
+    assert window.ax.get_ylim() == pytest.approx((-1.0, 123.0))
+
+
+def shaded_boxes(win):
+    return [a for a in win._integral_artists if type(a).__name__ in ("Polygon", "Rectangle")]
+
+
+def test_range_boxes_show_only_while_drawing_integrals(window):
+    prepare_integration(window)
+    mouse_drag(window, 7.62, 7.25)
+    mouse_drag(window, 1.75, 1.40)
+    assert len(shaded_boxes(window)) == 2
+    window._set_mode("none")
+    assert shaded_boxes(window) == []
+    assert window._integral_artists  # the integral curves and values are still drawn
+    window.integrate_button.click()
+    assert len(shaded_boxes(window)) == 2
+
+
+def test_integrals_can_be_hidden_and_drawing_shows_them_again(window):
+    prepare_integration(window)
+    mouse_drag(window, 7.62, 7.25)
+    window._set_mode("none")
+    window.integrals_check.setChecked(False)
+    assert window._integral_artists == []
+    assert window.integral_table.rowCount() == 1  # hidden, not deleted
+    assert window.session.snapshot()["settings"]["show_integrals"] is False
+    window.integrate_button.click()
+    assert window.integrals_check.isChecked() and window._integral_artists
+
+
+def test_integral_threshold_limits_suggested_ranges(window):
+    window.auto_phase_button.click()
+    window.baseline_check.setChecked(True)
+    window.integral_snr_spin.setValue(5.0)
+    window.suggest_button.click()
+    many = window.integral_table.rowCount()
+    window.integral_snr_spin.setValue(300.0)
+    window.suggest_button.click()
+    assert 1 <= window.integral_table.rowCount() < many
+
+
+@pytest.fixture
+def glycan(window, qapp):
+    if not GLYCAN.exists():
+        pytest.skip("glycan data not present")
+    assert window.load_path(GLYCAN)
+    window.auto_phase_button.click()
+    qapp.processEvents()
+    return window
+
+
+def test_measuring_j_by_clicking_two_lines(glycan):
+    win = glycan
+    win.ax.set_xlim(5.46, 5.41)
+    win.coupling_button.click()
+    assert win._mode == "coupling"
+    mouse_click(win, 5.4385, height=0.2)  # near, not exactly on, the line
+    assert win._first_line == pytest.approx(5.4382, abs=5e-4)
+    assert "second line" in win.mode_label.text()
+    mouse_click(win, 5.4298, height=0.2)
+    assert win.coupling_table.rowCount() == 1
+    j = float(win.coupling_table.item(0, 2).text())
+    assert 2.5 < j < 4.0
+    assert f"{j:.2f} Hz" in win.mode_label.text()
+    assert win._coupling_artists  # arrow and label drawn
+    assert win.windowTitle().endswith("*")  # a measurement is unsaved work
+    win.couplings_check.setChecked(False)
+    assert win._coupling_artists == []
+
+
+def test_j_mode_explains_clicks_on_the_same_line_or_on_nothing(glycan):
+    win = glycan
+    win.ax.set_xlim(5.46, 5.41)
+    win.coupling_button.click()
+    mouse_click(win, 5.4382, height=0.2)
+    mouse_click(win, 5.4382, height=0.2)
+    assert "same line" in win.mode_label.text()
+    assert win.coupling_table.rowCount() == 0
+    win._coupling_click(5.415)  # baseline only
+    assert "No line found" in win.mode_label.text()
+    win._set_mode("none")
+    assert win._first_line is None
+
+
+def test_deleting_clearing_and_exporting_couplings(glycan, tmp_path):
+    win = glycan
+    win.session.add_coupling(5.4382, 5.4301)
+    win.session.add_coupling(4.6246, 4.6028)
+    win.refresh()
+    assert win.coupling_table.rowCount() == 2
+    out = tmp_path / "j.csv"
+    assert win.export_couplings(out)
+    rows = out.read_text().splitlines()
+    assert rows[0] == "ppm_a,ppm_b,j_hz" and len(rows) == 3
+    win.coupling_table.selectRow(0)
+    win.delete_coupling_button.click()
+    assert win.coupling_table.rowCount() == 1
+    assert float(win.coupling_table.item(0, 0).text()) == pytest.approx(4.6246)
+    win.clear_couplings_button.click()
+    assert win.coupling_table.rowCount() == 0
+    assert not win.export_couplings(tmp_path / "none.csv")
+
+
+def test_analysing_a_multiplet_by_dragging(glycan):
+    win = glycan
+    win.ax.set_xlim(4.66, 4.57)
+    win.multiplet_button.click()
+    mouse_drag(win, 4.64, 4.59, height=0.2)
+    text = win.multiplet_label.text()
+    assert "doublet (d)" in text and "2 lines" in text
+    assert win._multiplet_artists
+    win.lb_spin.setValue(2.0)  # results are re-measured when the processing changes
+    assert "J =" in win.multiplet_label.text()
+    assert "Hz per point" in win.resolution_label.text()
+
+
+def test_couplings_are_saved_with_the_session(glycan, tmp_path):
+    win = glycan
+    win.session.add_coupling(5.4382, 5.4301)
+    win.refresh()
+    path = tmp_path / "glycan.nmrproc"
+    assert win.save_session_as(path)
+    win.clear_couplings_button.click()
+    assert win.open_session(path)
+    assert win.coupling_table.rowCount() == 1
