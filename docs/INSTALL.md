@@ -42,6 +42,11 @@ Download and install the new version the same way. On Windows the installer repl
 version; on a Mac, replace nmrproc in Applications when asked. Your session files are not
 affected.
 
+## Getting started
+
+The two-page [quick user guide](nmrproc-1d-user-guide.pdf) shows how to open a
+spectrum, phase it, pick peaks, integrate and measure J couplings.
+
 ## Problems?
 
 - In nmrproc, **Help > Report a problem** opens a problem-report form in your browser (a free

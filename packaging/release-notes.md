@@ -14,5 +14,7 @@ instructor.
 Not sure which Mac you have? Apple menu > *About This Mac*: "Chip: Apple M…" means Apple
 Silicon; "Processor: … Intel" means Intel. Macs need **macOS 14 (Sonoma) or newer**.
 
+**New to nmrproc?** Read the two-page [quick user guide](https://github.com/a-vreugdenhil/nmr-processing/blob/main/docs/nmrproc-1d-user-guide.pdf).
+
 **First launch:** Windows and macOS warn about new programs from unknown publishers. Step-by-step
 instructions: [Installing nmrproc](https://github.com/a-vreugdenhil/nmr-processing/blob/main/docs/INSTALL.md).
