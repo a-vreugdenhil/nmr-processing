@@ -8,8 +8,10 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolb
 from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from nmrproc import __version__
 from nmrproc.coupling import analyse_multiplet, hz_per_point, nearest_line
 from nmrproc.export import couplings_to_csv, integrals_to_csv, peaks_to_csv, spectrum_to_csv
+from nmrproc.gui import support
 from nmrproc.gui.session import COMMON_REFERENCES, ZERO_FILL_CHOICES, Session
 from nmrproc.gui.sessionfile import (
     EXTENSION,
@@ -84,7 +86,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._save_dir = str(Path.home())  # where save and export dialogs start
         self._session_path = None  # the session file in use, if any
         self._saved_snapshot = None  # what the session looked like when last loaded or saved
-        self.setWindowTitle("nmrproc")
+        self.setWindowTitle(f"nmrproc {__version__}")
         self.resize(1250, 760)
         self.setAcceptDrops(True)
         self._pivot_timer = QtCore.QTimer(self, singleShot=True, interval=PIVOT_SHOW_MS)
@@ -141,6 +143,44 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addAction(self.export_couplings_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
+
+        help_menu = self.menuBar().addMenu("&Help")
+        self.report_action = action("&Report a problem...", self.report_problem)
+        self.log_action = action("Show error &log folder", self.show_log_folder)
+        self.about_action = action("&About nmrproc", self.show_about)
+        self.about_action.setMenuRole(QtGui.QAction.MenuRole.AboutRole)  # app menu on macOS
+        help_menu.addAction(self.report_action)
+        help_menu.addAction(self.log_action)
+        help_menu.addSeparator()
+        help_menu.addAction(self.about_action)
+
+    # ---- help --------------------------------------------------------------------------
+
+    def report_problem(self):
+        """Open a new GitHub issue, with the version details copied for pasting in."""
+        QtWidgets.QApplication.clipboard().setText(support.version_info())
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl(support.ISSUES_URL))
+        self.statusBar().showMessage(
+            "Opened the problem-report page in your browser. Version details are on the "
+            "clipboard: paste them into the report.", 15000)
+
+    def show_log_folder(self):
+        folder = support.log_dir()
+        QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(folder)))
+        self.statusBar().showMessage(f"Error log folder: {folder}", 15000)
+
+    def about_text(self) -> str:
+        details = support.version_info().replace("\n", "<br>")
+        return (f"<h3>nmrproc {__version__}</h3>"
+                "<p>Simple 1D NMR processing of Bruker data for students: an open-source, "
+                "cross-platform alternative to SpinWorks.</p>"
+                f"<p><a href='{support.HOMEPAGE_URL}'>{support.HOMEPAGE_URL}</a></p>"
+                "<p>MIT License. This is a beta: please report problems with "
+                "Help &gt; Report a problem.</p>"
+                f"<p style='color:#555'>{details}</p>")
+
+    def show_about(self):
+        QtWidgets.QMessageBox.about(self, "About nmrproc", self.about_text())
 
     def _build_ui(self):
         central = QtWidgets.QWidget()
@@ -889,10 +929,11 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _update_title(self):
         if not self.session.loaded:
-            self.setWindowTitle("nmrproc")
+            self.setWindowTitle(f"nmrproc {__version__}")
             return
         label = self._session_path.name if self._session_path else self._experiment_name
-        self.setWindowTitle(f"nmrproc - {label}" + (" *" if self._is_dirty() else ""))
+        self.setWindowTitle(f"nmrproc {__version__} - {label}"
+                            + (" *" if self._is_dirty() else ""))
 
     def _ask_unsaved(self) -> str:
         """Ask what to do about unsaved work: returns 'save', 'discard' or 'cancel'."""

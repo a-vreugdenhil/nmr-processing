@@ -192,3 +192,18 @@ def test_the_real_test_data_are_anonymous():
     assert report.clean and not report.changed and not report.tokens, (
         "testdata/ contains identifying names. Run:  python -m nmrproc.anonymize testdata\n"
         + "\n".join(report.lines()))
+
+
+def test_folders_above_the_data_are_not_reported(tmp_path):
+    """A repository under C:\\Users\\<name> must not make every file look identifying."""
+    home = tmp_path / "Andrew" / "repo" / "testdata"
+    home.mkdir(parents=True)
+    (home / "session.nmrproc").write_text(
+        '{"data_path": "C:\\\\Users\\\\Andrew\\\\repo\\\\testdata\\\\10"}\n',
+        encoding="utf-8")
+    (home / "acqus").write_text("##$TE= 298\n", encoding="utf-8")
+    report = anonymize([home], dry_run=True)
+    assert report.tokens  # the user folder name in the saved session is still found
+    assert not any("file or folder name" in what for _, what in report.leftovers)
+    report = anonymize([home])
+    assert report.clean and "Andrew" not in (home / "session.nmrproc").read_text()

@@ -10,6 +10,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets", exc_type=ImportError)
 from PySide6 import QtCore, QtGui
 from PySide6.QtTest import QTest
 
+from nmrproc import __version__
 from nmrproc.gui.main_window import MainWindow
 
 PATH = Path(__file__).resolve().parent.parent / "testdata" / "triphenylphosphine-1H" / "10"
@@ -489,13 +490,13 @@ def record_messages(monkeypatch, which="critical"):
 
 
 def test_title_marks_unsaved_work_and_a_save_clears_it(window, tmp_path):
-    assert window.windowTitle().startswith("nmrproc - ") and not window.windowTitle().endswith("*")
+    assert window.windowTitle().startswith(f"nmrproc {__version__} - ") and not window.windowTitle().endswith("*")
     window.p0_slider.spin.setValue(40.0)
     assert window.windowTitle().endswith(" *")
     assert window.save_session_as(tmp_path / "lab1.nmrproc")
-    assert window.windowTitle() == "nmrproc - lab1.nmrproc"
+    assert window.windowTitle() == f"nmrproc {__version__} - lab1.nmrproc"
     window.p0_slider.spin.setValue(41.0)
-    assert window.windowTitle() == "nmrproc - lab1.nmrproc *"
+    assert window.windowTitle() == f"nmrproc {__version__} - lab1.nmrproc *"
     assert window.save_session()  # saves to the same file without asking
     assert not window.windowTitle().endswith("*")
 
@@ -532,7 +533,7 @@ def test_a_saved_session_reopens_with_everything_restored(window, qapp, tmp_path
     try:
         assert other.open_session(saved)
         assert other.session.snapshot() == expected
-        assert other.windowTitle() == "nmrproc - work.nmrproc"
+        assert other.windowTitle() == f"nmrproc {__version__} - work.nmrproc"
         assert not other._is_dirty()
         assert other.integral_table.rowCount() == 2
         assert other.integral_table.item(1, 2).text() == "2.00  (ref)"

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nmrproc"
-version = "0.0.1"
+dynamic = ["version"]
 description = "Simple 1D/2D Bruker NMR processing for students (a SpinWorks alternative)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,6 +19,12 @@ nmrproc = "nmrproc.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "nmrproc.__version__"}
+
+[tool.setuptools.package-data]
+"nmrproc.gui" = ["resources/*.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

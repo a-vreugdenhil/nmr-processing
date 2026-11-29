@@ -12,7 +12,14 @@ TopSpin on real data (loading, window functions, zero filling, Fourier transform
 baseline correction, referencing, peak picking, integration), and a 1D window (PySide6 +
 matplotlib) lets you open a Bruker folder and do all of this interactively, including
 integration, chemical-shift referencing, saving and reopening sessions, and CSV export of the
-spectrum, peaks and integrals. 2D processing and packaged installers are still to come.
+spectrum, peaks and integrals. 2D processing is still to come.
+
+## Installing (beta)
+
+Installers for Windows and macOS (14 Sonoma or newer) are on the
+[Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases); no Python needed.
+The beta is not yet signed, so see [docs/INSTALL.md](docs/INSTALL.md) for the one-time
+first-launch steps. Report problems with *Help > Report a problem* in the program.
 
 ## Development setup
 
@@ -120,7 +127,10 @@ to `process_1d(..., p0=..., p1=...)`.
 - `src/nmrproc/anonymize.py` – removes user, computer and sample names from Bruker test data
 - `src/nmrproc/gui/` – user interface, kept separate from the processing code: `session.py`
   (settings and pipeline, no Qt), `sessionfile.py` (save/reopen sessions, no Qt),
-  `main_window.py`, `widgets.py`, `app.py`
+  `main_window.py`, `widgets.py`, `app.py`, `support.py` (error log, version, help links)
+- `packaging/` – installer recipes (PyInstaller, Inno Setup for Windows, macOS disk image)
+  and the app icon; built by `.github/workflows/release.yml`
+- `docs/INSTALL.md` – installation guide for testers
 - `tests/` – automated tests (run on Windows, macOS, and Linux in CI)
 - `testdata/` – real Bruker data sets (1H and 31P) used to check results against TopSpin
 
