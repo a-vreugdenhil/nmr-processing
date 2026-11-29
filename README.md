@@ -20,6 +20,8 @@ Installers for Windows and macOS (14 Sonoma or newer) are on the
 [Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases); no Python needed.
 The beta is not yet signed, so see [docs/INSTALL.md](docs/INSTALL.md) for the one-time
 first-launch steps. Report problems with *Help > Report a problem* in the program.
+New users: the two-page [quick user guide](docs/nmrproc-1d-user-guide.pdf) covers opening,
+phasing, peak picking, integration and J-coupling measurement.
 
 ## Development setup
 
@@ -131,6 +133,8 @@ to `process_1d(..., p0=..., p1=...)`.
 - `packaging/` – installer recipes (PyInstaller, Inno Setup for Windows, macOS disk image)
   and the app icon; built by `.github/workflows/release.yml`
 - `docs/INSTALL.md` – installation guide for testers
+- `docs/nmrproc-1d-user-guide.pdf` – quick user guide; rebuild it with
+  `python docs/make_user_guide.py` after changing the program
 - `tests/` – automated tests (run on Windows, macOS, and Linux in CI)
 - `testdata/` – real Bruker data sets (1H and 31P) used to check results against TopSpin
 

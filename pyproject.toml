@@ -12,7 +12,7 @@ dependencies = ["numpy", "scipy", "matplotlib", "nmrglue"]
 
 [project.optional-dependencies]
 gui = ["PySide6"]
-dev = ["pytest", "ruff", "PySide6"]
+dev = ["pytest", "ruff", "PySide6", "reportlab"]  # reportlab: docs/make_user_guide.py
 
 [project.gui-scripts]
 nmrproc = "nmrproc.gui.app:main"

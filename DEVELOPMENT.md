@@ -191,6 +191,14 @@ GUI tests offscreen.
 
 ## 9. Releases and installers
 
+Quick user guide: `docs/nmrproc-1d-user-guide.pdf`, built by
+`python docs/make_user_guide.py` (needs the `dev` extras, which include reportlab; it
+screenshots the GUI offscreen from the glycan test data and clears the status bar so no
+local paths appear). Text lives in `SECTIONS`; every control it names must be listed in
+`UI_LABELS`, and `tests/test_user_guide.py` fails if one of those labels disappears from
+`main_window.py`. **Rebuild and commit the PDF whenever the version, a label or the layout
+changes** (at the latest before tagging a release).
+
 Files: `packaging/nmrproc.spec` (PyInstaller, one-folder build, unused Qt modules
 excluded), `packaging/windows/nmrproc.iss` (Inno Setup: per-user install, no admin,
 `.nmrproc` association; **never change its AppId**), `packaging/macos/` (DMG script,
