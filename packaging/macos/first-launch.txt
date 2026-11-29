@@ -1,0 +1,19 @@
+Opening nmrproc the first time (beta builds)
+============================================
+
+This beta of nmrproc is not yet signed by Apple, so macOS blocks it the first
+time. You only need to do this once.
+
+1. Drag nmrproc into the Applications folder (in this window).
+2. Open Applications and double-click nmrproc.
+   macOS says it "cannot verify" nmrproc. Click "Done" (do NOT move it to the Trash).
+3. Open System Settings > Privacy & Security.
+   Scroll down to the Security section: it says "nmrproc" was blocked.
+   Click "Open Anyway".
+4. Click "Open Anyway" again in the box that appears and enter your Mac's
+   password (the one you use to log in).
+
+nmrproc now opens, and from then on it opens normally.
+
+nmrproc needs macOS 14 (Sonoma) or newer.
+Problems? Use Help > Report a problem inside nmrproc, or tell your instructor.

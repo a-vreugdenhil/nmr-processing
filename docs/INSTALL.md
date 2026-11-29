@@ -1,0 +1,50 @@
+# Installing nmrproc (beta)
+
+Download the latest version from the
+[Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases). The beta is not yet
+signed by Microsoft or Apple, so both systems warn you the first time. The steps below are
+needed **once**; after that nmrproc starts normally.
+
+## Windows 10 and 11
+
+1. Download `nmrproc-<version>-windows-setup.exe` and double-click it.
+2. If a blue box says **"Windows protected your PC"**: click **More info**, then
+   **Run anyway**.
+3. Follow the installer. It installs for your account only, so no administrator password is
+   needed. Tick "Open .nmrproc session files with nmrproc" (recommended).
+4. Start nmrproc from the Start menu.
+
+If your computer does not allow installers (for example a managed lab PC), download
+`nmrproc-<version>-windows-portable.zip` instead, right-click it > **Extract All**, open the
+extracted folder and double-click `nmrproc.exe`.
+
+To remove nmrproc: Settings > Apps > Installed apps > nmrproc > Uninstall.
+
+## macOS (14 Sonoma or newer)
+
+1. Check your Mac's chip: Apple menu > **About This Mac**. "Apple M1/M2/M3/M4…" →
+   download the `macos-arm64.dmg`; "Intel" → download the `macos-intel.dmg`.
+2. Double-click the `.dmg`. In the window that opens, drag **nmrproc** onto **Applications**.
+3. Open your **Applications** folder and double-click **nmrproc**.
+   macOS says it cannot verify nmrproc. Click **Done** (not "Move to Trash").
+4. Open **System Settings > Privacy & Security**, scroll down to **Security**, and next to
+   "nmrproc was blocked…" click **Open Anyway**.
+5. Click **Open Anyway** again and enter your Mac login password.
+
+nmrproc opens, and from now on it starts normally from Applications or Launchpad. You can eject
+the disk image ("nmrproc" in the Finder sidebar) and delete the `.dmg`.
+
+To remove nmrproc: drag it from Applications to the Trash.
+
+## Updating
+
+Download and install the new version the same way. On Windows the installer replaces the old
+version; on a Mac, replace nmrproc in Applications when asked. Your session files are not
+affected.
+
+## Problems?
+
+- In nmrproc, **Help > Report a problem** opens a problem-report form in your browser (a free
+  GitHub account is needed) and copies your version details to paste into it.
+- If nmrproc shows an "unexpected error" message, the details are saved in a log file:
+  **Help > Show error log folder**. Please attach `nmrproc.log` to your report.

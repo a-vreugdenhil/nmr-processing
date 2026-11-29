@@ -123,8 +123,12 @@ def anonymize(paths, dry_run: bool = False, extra=()) -> Report:
     included) that the data headers do not reveal.
     """
     files: list[Path] = []
+    names: dict = {}  # file -> its name below the folder given (what may need renaming)
     for path in map(Path, paths):
-        files += [p for p in sorted(path.rglob("*")) if p.is_file()] if path.is_dir() else [path]
+        found = [p for p in sorted(path.rglob("*")) if p.is_file()] if path.is_dir() else [path]
+        for p in found:
+            names[p] = str(p.relative_to(path)) if path.is_dir() else p.name
+        files += found
     contents = {p: p.read_bytes() for p in files}
     report = Report(files_scanned=len(files))
     texts = [data for data in contents.values() if not is_binary(data)]
@@ -147,7 +151,7 @@ def anonymize(paths, dry_run: bool = False, extra=()) -> Report:
             if not dry_run:
                 path.write_bytes(new)
             contents[path] = new
-    report.leftovers = verify(contents, report.tokens)
+    report.leftovers = verify(contents, report.tokens, names)
     return report
 
 
@@ -163,14 +167,19 @@ def has_personal_email(data: bytes) -> bool:
 NAME_MESSAGE = "a file or folder name contains an identifying string; rename it by hand"
 
 
-def verify(contents: dict, tokens: dict) -> list:
-    """Anything identifying that is still present, including in files that are not edited."""
+def verify(contents: dict, tokens: dict, names: dict | None = None) -> list:
+    """Anything identifying that is still present, including in files that are not edited.
+
+    File and folder names are checked only below the folder being anonymized (``names``):
+    the folders above it, such as C:\\Users\\<you>\\..., are not part of the data.
+    """
     left = []
     lowered = [token.lower() for token in tokens]
     for path, data in contents.items():
         binary = is_binary(data)
         low = data.lower()
-        name = str(path).lower().encode("utf-8", errors="replace")
+        shown = names.get(path, str(path)) if names else str(path)
+        name = shown.lower().encode("utf-8", errors="replace")
         for token in lowered:
             if token in low:
                 where = "a binary data file (not edited)" if binary else "a text file"

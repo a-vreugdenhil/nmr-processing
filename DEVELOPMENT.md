@@ -24,7 +24,7 @@ fluent in git**, so git instructions must be explicit, step by step.
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
 | 2D processing | **Not implemented**; recipes proven in scratch (section 6) |
-| Packaging (PyInstaller / installer) | Not started |
+| Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide | Not started |
 
@@ -49,7 +49,8 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `coupling.py` | `Coupling`, `Multiplet`, `nearest_line`, `multiplet_lines`, `analyse_multiplet` (d/t/q/quint/sext/sept and dd), `hz_per_point` |
 | `export.py` | `peaks_to_csv`, `integrals_to_csv`, `couplings_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`) |
 | `anonymize.py` | strips names from TopSpin headers and audit trails (test data only) |
-| `gui/app.py` | `main`; accepts a data folder or a `.nmrproc` file as argument |
+| `gui/app.py` | `main`; accepts a data folder or a `.nmrproc` file as argument; macOS Finder file-open events; `--self-test FOLDER` (used by the release workflow) |
+| `gui/support.py` | version details, GitHub links, error log (`nmrproc.log` in the per-user app data folder), crash dialog |
 | `gui/main_window.py` | `MainWindow`: tabs, interaction modes, sessions, exports |
 | `gui/session.py` | `Settings`, `Region`, `Session`, `COMMON_REFERENCES`, `snapshot()` for unsaved-change tracking |
 | `gui/sessionfile.py` | `save_session`, `read_session_file`, `resolve_data_path`, `apply_session_data`, `SessionFileError` |
@@ -158,7 +159,9 @@ and checking correlation against `pdata/1/2rr` (via
   on `data_path_relative`. Possible option: portable mode storing only the
   relative path (offered, undecided).
 - Anonymized test data fail TopSpin's audit-trail integrity check (expected).
-- No packaging yet; users need Python and `pip install`.
+- Installers are unsigned (beta): Windows SmartScreen and macOS Gatekeeper warn on first
+  launch (see `docs/INSTALL.md`). Installed Mac builds need macOS 14+ (numpy, scipy and
+  PySide6 wheels require it).
 
 ## 8. Git and CI workflow
 
@@ -186,7 +189,46 @@ ubuntu/windows/macos x 3.10/3.12; 25 minute timeout; pytest
 `faulthandler_timeout=240`. Earlier "15 minute" failures were hangs; keep
 GUI tests offscreen.
 
-## 9. To-do (suggested order)
+## 9. Releases and installers
+
+Files: `packaging/nmrproc.spec` (PyInstaller, one-folder build, unused Qt modules
+excluded), `packaging/windows/nmrproc.iss` (Inno Setup: per-user install, no admin,
+`.nmrproc` association; **never change its AppId**), `packaging/macos/` (DMG script,
+first-launch text, entitlements), `packaging/icons/` (made by
+`python packaging/make_icons.py`), `packaging/release-notes.md` (text on the release
+page), `docs/INSTALL.md` (tester instructions), `.github/workflows/release.yml`.
+
+The version lives **only** in `src/nmrproc/__init__.py` (`pyproject.toml` reads it).
+Use `0.1.0b1`, `0.1.0b2`, ... for betas and `0.1.0` for the first release; versions with
+`a`, `b` or `rc` are published as pre-releases.
+
+Trial build (nothing published): GitHub -> Actions -> "Build installers" -> "Run
+workflow" (on main). When it is green, the installers are under "Artifacts" at the
+bottom of the run page. Each build runs `--self-test` on the frozen app first.
+
+Publishing a release:
+1. Set the new version in `src/nmrproc/__init__.py` via a normal branch + PR, merge.
+2. `git checkout main`, `git pull`
+3. `git tag v0.1.0b1` (must match the version exactly, with a `v` in front)
+4. `git push origin v0.1.0b1`
+5. Actions builds everything (~15 min) and creates the release with all files.
+A tag that does not match `__init__.py` fails the build on purpose. If a release goes
+wrong: delete it on GitHub, `git tag -d v0.1.0b1`, `git push origin --delete v0.1.0b1`,
+fix, and tag again.
+
+Builds: Windows x64, macOS arm64 (`macos-latest`) and macOS Intel (`macos-15-intel`,
+optional: its failure does not block a release; GitHub supports that runner until
+about August 2027).
+
+macOS signing (later): when these repository secrets exist (Settings -> Secrets and
+variables -> Actions), the Mac builds are signed with the Developer ID, notarized and
+stapled automatically, and the first-launch text is left out of the DMG:
+`APPLE_SIGNING_IDENTITY` ("Developer ID Application: Name (TEAMID)"),
+`APPLE_CERTIFICATE_P12` (the exported .p12, base64), `APPLE_CERTIFICATE_PASSWORD`,
+`APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD` (app-specific password). These steps
+are untested until credentials exist; do a trial build first.
+
+## 10. To-do (suggested order)
 
 1. ~~1D feature adjustments, round 1~~ (done: pivot line, slider sensitivity,
    height fit, integral show/hide and boxes, J tool, integral threshold).
@@ -197,6 +239,6 @@ GUI tests offscreen.
    TOCSY, DEPT)?
 3. Better auto-phase for JMOD / mixed-sign spectra.
 4. Portable session option.
-5. Early Windows packaging test (PyInstaller), then a macOS beta with student
-   MacBooks.
+5. ~~Packaging~~ (done). Run the beta; collect feedback via GitHub issues. Get an
+   Apple Developer ID (university account or fee waiver) and add the secrets.
 6. Short user guide for students.

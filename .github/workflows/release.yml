@@ -1,0 +1,164 @@
+# Builds the installers on Windows and macOS.
+#  - Run it by hand (Actions tab > "Build installers" > "Run workflow") to get trial builds as
+#    downloadable artifacts, without publishing anything.
+#  - Push a version tag (for example v0.1.0b1) to build and publish a GitHub Release.
+# macOS builds are signed and notarized only if the Apple secrets are set (see DEVELOPMENT.md);
+# otherwise they are unsigned and testers follow the first-launch instructions.
+name: Build installers
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            optional: false
+          - os: macos-latest  # Apple Silicon (M1 and later)
+            arch: arm64
+            optional: false
+          - os: macos-15-intel  # older Intel Macs; GitHub supports this runner until 2027
+            arch: intel
+            optional: true
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.optional }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install nmrproc and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install ".[gui]" pyinstaller
+
+      - name: Read the version
+        id: version
+        run: |
+          VERSION=$(python -c "import nmrproc; print(nmrproc.__version__)")
+          NUMERIC=$(python -c "import re, nmrproc; print(re.match(r'\d+(\.\d+)*', nmrproc.__version__).group(0))")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "numeric=$NUMERIC" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $VERSION in src/nmrproc/__init__.py"
+            exit 1
+          fi
+
+      - name: Import the Apple signing certificate
+        if: runner.os == 'macOS' && env.APPLE_SIGNING_IDENTITY != ''
+        env:
+          CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
+          echo "$CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+
+      - name: Build the app
+        env:
+          NMRPROC_CODESIGN_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: pyinstaller --noconfirm packaging/nmrproc.spec
+
+      - name: Self-test the built app (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\nmrproc\nmrproc.exe" -ArgumentList '--self-test', 'testdata\triphenylphosphine-1H\10' -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            $log = Join-Path $env:LOCALAPPDATA "nmrproc\nmrproc.log"
+            if (Test-Path $log) { Get-Content $log }
+            throw "The built app failed its self-test (exit code $($p.ExitCode))"
+          }
+          Write-Host "Self-test passed"
+
+      - name: Self-test the built app (macOS)
+        if: runner.os == 'macOS'
+        run: dist/nmrproc.app/Contents/MacOS/nmrproc --self-test testdata/triphenylphosphine-1H/10
+
+      - name: Make the Windows installer and portable zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          & $iscc /Qp "/DAppVersion=${{ steps.version.outputs.version }}" "/DNumericVersion=${{ steps.version.outputs.numeric }}" packaging\windows\nmrproc.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          Compress-Archive -Path dist\nmrproc -DestinationPath "dist\installers\nmrproc-${{ steps.version.outputs.version }}-windows-portable.zip"
+
+      - name: Make the macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          SIGNED=no
+          if [ -n "$APPLE_SIGNING_IDENTITY" ]; then SIGNED=yes; fi
+          bash packaging/macos/make_dmg.sh "${{ steps.version.outputs.version }}" "${{ matrix.arch }}" "$SIGNED"
+
+      - name: Sign and notarize the disk image
+        if: runner.os == 'macOS' && env.APPLE_SIGNING_IDENTITY != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          DMG="dist/installers/nmrproc-${{ steps.version.outputs.version }}-macos-${{ matrix.arch }}.dmg"
+          codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$DMG"
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$DMG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nmrproc-${{ steps.version.outputs.version }}-${{ runner.os }}-${{ matrix.arch }}
+          path: dist/installers/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PRERELEASE=""
+          if echo "$VERSION" | grep -Eq '(a|b|rc)[0-9]+$'; then PRERELEASE="--prerelease"; fi
+          ls -l installers
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --title "nmrproc $VERSION" \
+            --notes-file packaging/release-notes.md \
+            $PRERELEASE
