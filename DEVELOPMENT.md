@@ -24,12 +24,13 @@ fluent in git**, so git instructions must be explicit, step by step.
 | Mixed-sign auto-phase (JMOD/APT, DEPT), negative peak labels, Flip 180° | Done |
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
-| 2D processing | **Not implemented**; recipes proven in scratch (section 6) |
+| 2D processing engine (`processing2d.py`): COSY (QF) and echo-antiecho HSQC, F2 auto-phase, fast LP | Done, validated against TopSpin (section 6) |
+| 2D GUI (separate window, contours) | **Not started** (next) |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 290 tests, about 1.5 minutes. Run `pytest -ra`.
+Test suite: about 320 tests, about 1.5 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -40,8 +41,9 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 
 | Module | Role |
 |---|---|
-| `data.py` | `FID`, `Spectrum` dataclasses |
-| `io.py` | `load_bruker`, `load_fid_1d`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation) |
+| `data.py` | `FID`, `Spectrum`; 2D: `Axis`, `FID2D`, `Spectrum2D` dataclasses |
+| `io.py` | `load_bruker`, `load_fid_1d`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation); 2D: `dimensions` (1 or 2), `load_fid_2d`, `read_proc_params_2d`, `load_processed_2d` |
+| `processing2d.py` | `DimSettings`, `Settings2D`, `default_settings`, `settings_from_topspin`, `encoding_from_parameters`, `linear_predict` (vectorized), `combine_f1`, `symmetrize`, `process_f2`, `process_f1`, `process_2d`, `auto_phase_f2` |
 | `processing.py` | apodization (`exponential`, `gaussian`, `sine`/`qsine`, `none`; `WINDOWS`), `zero_fill`, `fourier_transform`, `phase_correct`, `ppm_axis`, `process_1d(...)`, `set_reference`, `estimate_noise` |
 | `phasing.py` | `auto_phase` (ACME entropy minimization), `auto_phase_mixed` (minimum absolute real intensity, sign-independent), `is_mixed_sign_experiment` |
 | `baseline.py` | `find_baseline_points`, `fit_baseline` (Chebyshev), `correct_baseline`, `baseline_noise` |
@@ -130,34 +132,47 @@ recomputed, so TopSpin's integrity check will flag anonymized copies.
 Vendor (bruker.com/.de) addresses are allowed. Never commit a session file
 with an absolute local path.
 
-## 6. 2D findings (scratch only; implement from these)
+## 6. 2D processing (`processing2d.py`)
 
-Both reproduce TopSpin's `2rr` (Pearson correlation measured on current data).
+Order as TopSpin's `xfb`: F2 window, zero fill, FT and phase every row (`process_f2`); combine
+rows into complex F1 interferograms (`combine_f1`); F1 forward LP, window, zero fill, FT, phase
+(`process_f1`); real part (phase-sensitive) or magnitude (QF); optional symmetrization.
+Axes: rows F1, columns F2, both highest ppm first; unreferenced like 1D (left edge =
+`(O1 + SW/2)/BF`). TopSpin's COSY here was referenced (SF != BF1), the HSQC not.
 
-Shared helper: `ft(x, ax) = roll(flip(fftshift(fft(x, axis=ax))), 1)`.
-Window `sine(n, ssb, p) = sin(start + (pi - start)*arange(n)/n)**p`, with
-`start = pi/ssb if ssb >= 2 else 0` (`p=2` is qsine).
+F1 encoding from acqu2s `FnMODE` (1 QF, 4 States, 5 States-TPPI, 6 echo-antiecho; 2 QSEQ and
+3 TPPI not supported), falling back to proc2s `MC2` when FnMODE = 0.
 
-**COSY (cosygpppqf, QF/magnitude): corr 0.9992**
-1. Remove digital filter. QSINE (ssb 0, p 2) in both dims; zero-fill F2 to SI.
-2. FT along F2.
-3. Forward linear prediction in F1: 128 -> 256 points (SVD, order 32;
-   `nmrglue.proc_lp.lp(..., mode="f", append="after", method="svd")`).
-4. QSINE window on F1, zero-fill to SI1, FT along F1.
-5. Magnitude, flip F1 and `roll(1)`, symmetrize with `min(m, m.T)`.
+| Encoding | F1 interferogram | Status |
+|---|---|---|
+| QF (COSY) | `conj(rows)`, magnitude after F1 FT | vs TopSpin 2rr corr 0.9992 (symmetrized) |
+| echo-antiecho (HSQC) | `1j * (antiecho - conj(echo))` after F2 phasing with TopSpin's own PHC0/PHC1 | corr 0.9955 |
+| States | `Re(first) + 1j*Re(second)` | synthetic test only: **needs a real NOESY/ROESY to confirm F1 direction** |
+| States-TPPI | as States, every second increment negated | synthetic test only |
 
-**Edited HSQC (echo-antiecho): corr 0.9954**
-1. Remove digital filter. F2 sine-bell power 2 with ssb 2; zero-fill to SI2; FT.
-2. Phase F2 using procs PHC0 (220.16) minus 90 deg, and PHC1 (-18.42).
-3. Rows interleaved: `a = x[0::2]`, `b = x[1::2]`.
-   `A = Re(a + b)`, `B = Re(exp(1j*psi)*(b - a))`, `psi = 270` (or 90 with
-   F1 flip + `roll(1)`). Complex F1 signal = `A + iB`.
-4. Forward LP in F1 to full row count, sine^2 window, zero-fill to SI1, FT F1.
-   No extra shifts needed for `psi = 270`.
+(The old scratch recipe's "PHC0 - 90" and "psi = 270" are exactly the echo-antiecho formula
+above; F1 PHC0 = 0 then matches TopSpin.)
 
-The proven scratch script is not in the repo; rebuilding it from the above
-and checking correlation against `pdata/1/2rr` (via
-`nmrglue.bruker.read_pdata`) is the first 2D test to write.
+Linear prediction: `linear_predict` reimplements `nmrglue.proc_lp.lp(mode="f",
+method="svd")` (roots outside the unit circle moved onto it) for all columns at once, and
+`process_f1` predicts only columns whose maximum exceeds 3x the median column maximum
+(`LP_COLUMN_THRESHOLD`); the rest are zero filled. Same result, 5-30x faster (HSQC 1.6 s ->
+0.05 s). Default: extend to 2x the increments (`lp_factor`), order 32 (TopSpin NCOEF).
+
+Defaults (`default_settings`): QF: QSINE SSB 0 both dims, square SI (TopSpin-like), symmetrize
+when homonuclear. Phase-sensitive: QSINE SSB 2, SI2 = 2 x next pow2, SI1 = 1024 (max 2048).
+These reproduce TopSpin's sizes for both test sets and give corr 0.9992 (COSY) and 0.9953
+(HSQC) with no TopSpin parameters at all. `settings_from_topspin(procs, proc2s)` reproduces
+TopSpin's own choices (it cannot know about symmetrization: pass it).
+
+F2 auto-phase (`auto_phase_f2`): FT of the first row pair (echo + antiecho), sign-independent
+1D method (`auto_phase_mixed`, suits edited HSQC), +90 deg for echo-antiecho, then the overall
+sign so the strongest cross peaks are mostly positive (edited HSQC: CH/CH3 positive, CH2
+negative, as TopSpin). HSQC: 219.0/-14.8 vs TopSpin 220.2/-18.4. QF returns (0, 0). F1 phase
+defaults to 0/0 (correct for these pulse programs); no F1 auto-phase yet.
+
+Symmetrization: keep the smaller (in size) of each point and its mirror (TopSpin `syma`); only
+when homonuclear, square and both axes identical.
 
 ## 7. Known limitations
 
@@ -191,6 +206,15 @@ Per change (Windows cmd; **use double quotes** in commit messages):
 
 If `git commit` says "nothing to commit", the files were probably extracted
 to the wrong folder.
+
+**Branches (since beta 1):** `main` = development (2D work). `release/0.1` = the stable 1D line
+the beta testers use; it only receives 1D fixes. Tag `beta-0.1.0b1` marks the code of the first
+beta installers (tag names starting with `v` would trigger a public GitHub Release, so testers'
+builds use `beta-...` tags and Actions -> "Run workflow" on the chosen branch).
+For a tester fix: branch from `release/0.1` (`git checkout release/0.1`, `git pull`,
+`git checkout -b fix/name`), open the PR with **base `release/0.1`**, then open one PR from
+`release/0.1` into `main` so the 2D line gets the fix too. Say which branch delivered files
+belong on.
 
 CI (`.github/workflows/ci.yml`): `ruff check .` and `pytest -ra`; matrix of
 ubuntu/windows/macos x 3.10/3.12; 25 minute timeout; pytest
@@ -248,9 +272,11 @@ are untested until credentials exist; do a trial build first.
 
 1. ~~1D feature adjustments, round 1~~ (done: pivot line, slider sensitivity,
    height fit, integral show/hide and boxes, J tool, integral threshold).
-2. 2D engine (`processing2d.py` or similar): COSY and edited HSQC from
-   section 6, with tests against `pdata/1/2rr`; then contour GUI, 2D phasing,
-   peak picking. Linear prediction should be a visible option, default on.
+2. 2D: ~~engine for COSY and edited HSQC~~ (done, section 6). Next: separate 2D window
+   (contours with level controls, positive/negative colours, 1D projections or the 1D
+   spectra from the same folder along the axes, cursor readout, referencing), interactive 2D
+   phasing, cross-peak picking/export, 2D session files. Linear prediction should be a
+   visible option, default on. Get a NOESY or ROESY data set to validate States/States-TPPI.
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
    NOESY occasionally (phase-sensitive homonuclear, States/States-TPPI, so they
    follow from a generic F1-encoding layer); DOSY occasionally (pseudo-2D: needs

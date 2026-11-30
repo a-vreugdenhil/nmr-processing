@@ -1,4 +1,4 @@
-"""Reading Bruker data (1D)."""
+"""Reading Bruker data (1D and 2D)."""
 from __future__ import annotations
 
 import warnings
@@ -7,8 +7,9 @@ from pathlib import Path
 import nmrglue as ng
 import numpy as np
 
-from nmrproc.data import FID, Spectrum
+from nmrproc.data import FID, FID2D, Axis, Spectrum, Spectrum2D
 from nmrproc.processing import ppm_axis
+from nmrproc.processing2d import encoding_from_parameters
 
 
 def _read(path):
@@ -93,3 +94,66 @@ def load_processed_1d(path, procno: int = 1) -> Spectrum:
         info={"procno": procno, "source": "TopSpin"},
     )
 
+
+
+def dimensions(path) -> int:
+    """Number of dimensions of a Bruker experiment folder: 1 (fid) or 2 (ser with acqu2s)."""
+    path = Path(path)
+    if (path / "ser").exists() and (path / "acqu2s").exists():
+        return 2
+    if (path / "fid").exists():
+        return 1
+    raise FileNotFoundError(f"{path} contains neither a fid nor a ser file")
+
+
+def _axis(acq: dict) -> Axis:
+    return Axis(sw_hz=float(acq["SW_h"]), bf_mhz=float(acq["BF1"]), sfo_mhz=float(acq["SFO1"]),
+                o1_hz=float(acq["O1"]), nucleus=str(acq.get("NUC1", "")).strip("<>"))
+
+
+def load_fid_2d(path) -> FID2D:
+    """Load a 2D Bruker experiment folder (ser file) with its acquisition parameters."""
+    path = Path(path)
+    dic, data = load_bruker(path)
+    if data.ndim != 2:
+        raise ValueError(f"{path} is not a 2D data set (data has {data.ndim} dimensions)")
+    acqus, acqu2s = dic["acqus"], dic["acqu2s"]
+    mc2 = None
+    proc2s = path / "pdata" / "1" / "proc2s"
+    if proc2s.exists():
+        mc2 = ng.bruker.read_jcamp(str(proc2s)).get("MC2")
+    rows = int(acqu2s.get("TD", data.shape[0]))
+    return FID2D(
+        data=np.asarray(data[:rows], dtype=complex),  # drop any rows beyond TD1
+        f2=_axis(acqus),
+        f1=_axis(acqu2s),
+        encoding=encoding_from_parameters(acqu2s.get("FnMODE", 0), mc2),
+        pulse_program=str(acqus.get("PULPROG", "")).strip("<>"),
+        solvent=str(acqus.get("SOLVENT", "")).strip("<>"),
+        title=_read_title(path),
+        path=str(path),
+    )
+
+
+def read_proc_params_2d(path, procno: int = 1) -> tuple[dict, dict]:
+    """TopSpin's processing parameters for a 2D data set: (procs for F2, proc2s for F1)."""
+    pdic, _ = _read_pdata(Path(path) / "pdata" / str(procno))
+    return pdic["procs"], pdic["proc2s"]
+
+
+def load_processed_2d(path, procno: int = 1) -> Spectrum2D:
+    """Load TopSpin's own processed 2D spectrum (2rr), e.g. for validation."""
+    path = Path(path)
+    pdic, data = _read_pdata(path / "pdata" / str(procno))
+    procs, proc2s = pdic["procs"], pdic["proc2s"]
+    fid = load_fid_2d(path)
+    si1, si2 = data.shape
+    return Spectrum2D(
+        data=np.asarray(data, dtype=float),
+        ppm_f1=ppm_axis(si1, float(proc2s["SW_p"]), float(proc2s["SF"]), float(proc2s["OFFSET"])),
+        ppm_f2=ppm_axis(si2, float(procs["SW_p"]), float(procs["SF"]), float(procs["OFFSET"])),
+        f1=fid.f1,
+        f2=fid.f2,
+        magnitude=fid.encoding == "qf",
+        info={"procno": procno, "source": "TopSpin"},
+    )
