@@ -577,8 +577,8 @@ def test_closing_stays_open_if_the_save_is_cancelled(window, monkeypatch):
 def test_opening_other_data_asks_first_and_cancel_keeps_the_work(window, monkeypatch):
     monkeypatch.setattr(MainWindow, "_ask_unsaved", lambda self: "cancel")
     chooser = QtWidgets.QFileDialog
-    monkeypatch.setattr(chooser, "getExistingDirectory",
-                        lambda *a, **k: pytest.fail("must not open the file dialog"))
+    monkeypatch.setattr(chooser, "getExistingDirectory", lambda *a, **k: str(PATH))
+    monkeypatch.setattr(window, "load_path", lambda *a: pytest.fail("must not load"))
     window.p0_slider.spin.setValue(33.0)
     window.open_dialog()
     assert window.session.settings.p0 == pytest.approx(33.0)

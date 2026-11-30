@@ -23,6 +23,7 @@ from nmrproc.gui.sessionfile import (
 )
 from nmrproc.gui.widgets import SliderSpin
 from nmrproc.integration import integral_curve
+from nmrproc.io import dimensions
 
 MAX_PEAK_LABELS = 80  # label at most this many peaks in view, tallest first
 MIN_LABEL_SPACING_PX = 12  # skip a label that would overlap a taller peak's label
@@ -86,6 +87,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._save_dir = str(Path.home())  # where save and export dialogs start
         self._session_path = None  # the session file in use, if any
         self._saved_snapshot = None  # what the session looked like when last loaded or saved
+        self._windows_2d = []  # open 2D windows (kept here so they are not garbage collected)
         self.setWindowTitle(f"nmrproc {__version__}")
         self.resize(1250, 760)
         self.setAcceptDrops(True)
@@ -172,7 +174,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def about_text(self) -> str:
         details = support.version_info().replace("\n", "<br>")
         return (f"<h3>nmrproc {__version__}</h3>"
-                "<p>Simple 1D NMR processing of Bruker data for students: an open-source, "
+                "<p>Simple 1D and 2D NMR processing of Bruker data for students: an open-source, "
                 "cross-platform alternative to SpinWorks.</p>"
                 f"<p><a href='{support.HOMEPAGE_URL}'>{support.HOMEPAGE_URL}</a></p>"
                 "<p>MIT License. This is a beta: please report problems with "
@@ -509,24 +511,67 @@ class MainWindow(QtWidgets.QMainWindow):
     # ---- loading -----------------------------------------------------------------------
 
     def open_dialog(self):
-        if not self._confirm_discard():
-            return
         path = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Choose a Bruker experiment folder (contains 'fid' and 'acqus')", self._last_dir
+            self, "Choose a Bruker experiment folder (contains 'fid' or 'ser', and 'acqus')",
+            self._last_dir
         )
-        if path:
+        if not path:
+            return
+        if self._is_2d(path):
+            self.open_2d(path)  # opens its own window: the 1D work is untouched
+        elif self._confirm_discard():
             self.load_path(path)
 
+    @staticmethod
+    def _is_2d(path) -> bool:
+        try:
+            return dimensions(path) == 2
+        except (OSError, ValueError):
+            return False
+
+    def open_2d(self, path) -> bool:
+        """Open a 2D experiment folder in a new 2D window; False (after telling the user) if
+        that fails."""
+        from nmrproc.gui.window2d import Window2D
+
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            window = Window2D(path)
+        except Exception as exc:  # noqa: BLE001 - any read problem is shown to the user
+            QtWidgets.QApplication.restoreOverrideCursor()
+            QtWidgets.QMessageBox.critical(
+                self, "Could not open 2D data",
+                f"{path}\n\n{exc}\n\nThis 2D data set could not be processed. COSY "
+                "(magnitude), HSQC (echo-antiecho), NOESY and ROESY (States, States-TPPI) are "
+                "supported.")
+            return False
+        QtWidgets.QApplication.restoreOverrideCursor()
+        self._windows_2d.append(window)
+        window.destroyed.connect(lambda _obj=None, w=window: self._forget_2d(w))
+        self._last_dir = str(Path(path).parent)
+        window.show()
+        window.raise_()
+        return True
+
+    def _forget_2d(self, window):
+        if window in self._windows_2d:
+            self._windows_2d.remove(window)
+
     def load_path(self, path) -> bool:
-        """Load an experiment folder; returns False (after telling the user) if that fails."""
+        """Load an experiment folder; returns False (after telling the user) if that fails.
+
+        2D folders open in a separate 2D window instead.
+        """
+        if self._is_2d(path):
+            return self.open_2d(path)
         try:
             fid = self.session.load(path)
         except Exception as exc:  # noqa: BLE001 - any read problem is shown to the user
             QtWidgets.QMessageBox.critical(
                 self,
                 "Could not open data",
-                f"{path}\n\n{exc}\n\nPlease choose a 1D Bruker experiment folder: the one that "
-                "directly contains the files 'fid' and 'acqus'.",
+                f"{path}\n\n{exc}\n\nPlease choose a Bruker experiment folder: the numbered "
+                "one that directly contains 'acqus' and 'fid' (1D) or 'ser' (2D).",
             )
             return False
         self._last_dir = str(Path(path).parent)
@@ -553,9 +598,14 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def dropEvent(self, event):
         urls = event.mimeData().urls()
-        if not urls or not self._confirm_discard():
+        if not urls:
             return
         dropped = urls[0].toLocalFile()
+        if self._is_2d(dropped):
+            self.open_2d(dropped)
+            return
+        if not self._confirm_discard():
+            return
         if dropped.lower().endswith(EXTENSION):
             self.open_session(dropped)
         else:
