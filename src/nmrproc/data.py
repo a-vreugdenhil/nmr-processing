@@ -19,6 +19,7 @@ class FID:
     solvent: str = ""
     title: str = ""
     path: str = ""
+    pulse_program: str = ""  # Bruker PULPROG, e.g. 'zg30' or 'jmod'
 
 
 @dataclass

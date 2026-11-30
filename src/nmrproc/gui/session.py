@@ -12,7 +12,7 @@ from nmrproc.data import FID, Spectrum
 from nmrproc.integration import Integral, find_integral_regions, integrate, normalize_integrals
 from nmrproc.io import load_fid_1d
 from nmrproc.peaks import Peak, pick_peaks
-from nmrproc.phasing import auto_phase
+from nmrproc.phasing import auto_phase, auto_phase_mixed, is_mixed_sign_experiment
 from nmrproc.processing import default_si, process_1d, set_reference
 
 ZERO_FILL_CHOICES = (1, 2, 4, 8)  # multiples of the next power of two above the FID length
@@ -52,6 +52,7 @@ class Settings:
     p0: float = 0.0  # zero-order phase at the pivot, degrees
     p1: float = 0.0  # first-order phase across the full spectral width, degrees
     pivot: float = 0.0  # fraction of the spectrum (0 = left edge, 1 = right edge)
+    mixed_sign: bool = False  # auto phase allows negative peaks (JMOD/APT, DEPT)
     baseline: bool = False
     baseline_order: int = 5
     reference_shift: float = 0.0  # ppm added to the axis by referencing
@@ -95,6 +96,7 @@ class Session:
         self.couplings = []
         self.reference_value = 1.0
         self.settings.pivot = self._tallest_peak_fraction()
+        self.settings.mixed_sign = is_mixed_sign_experiment(self.fid.pulse_program)
         return self.fid
 
     def snapshot(self) -> dict:
@@ -149,7 +151,8 @@ class Session:
 
     def all_peaks(self, spectrum: Spectrum) -> list[Peak]:
         """Peaks above the current signal-to-noise threshold (whether or not labels are shown)."""
-        return pick_peaks(spectrum, snr=self.settings.peak_snr)
+        return pick_peaks(spectrum, snr=self.settings.peak_snr,
+                          negative=self.settings.mixed_sign)
 
     def peaks(self, spectrum: Spectrum) -> list[Peak]:
         """Peaks to label on screen: none if labels are switched off."""
@@ -163,11 +166,20 @@ class Session:
         return s.p0 - s.p1 * s.pivot, s.p1
 
     def auto_phase(self) -> None:
-        """Set the phase from the automatic (ACME) algorithm, keeping the current pivot."""
-        p0, p1 = auto_phase(self._unphased())
+        """Set the phase automatically, keeping the current pivot.
+
+        Uses the mixed-sign method when ``settings.mixed_sign`` is on (JMOD/APT, DEPT), otherwise
+        the entropy (ACME) method.
+        """
+        method = auto_phase_mixed if self.settings.mixed_sign else auto_phase
+        p0, p1 = method(self._unphased())
         s = self.settings
         s.p1 = p1
         s.p0 = wrap_angle(p0 + p1 * s.pivot)
+
+    def flip_phase(self) -> None:
+        """Turn the spectrum upside down (add 180 degrees to the zero-order phase)."""
+        self.settings.p0 = wrap_angle(self.settings.p0 + 180.0)
 
     def reset_phase(self) -> None:
         self.settings.p0 = 0.0
@@ -184,7 +196,8 @@ class Session:
 
     def nearest_peak(self, spectrum: Spectrum, ppm: float, window_ppm: float = 0.15):
         """The peak closest to ``ppm`` (within ``window_ppm``), or None if there is none."""
-        found = pick_peaks(spectrum, snr=3.0, ppm_range=(ppm - window_ppm, ppm + window_ppm))
+        found = pick_peaks(spectrum, snr=3.0, ppm_range=(ppm - window_ppm, ppm + window_ppm),
+                           negative=self.settings.mixed_sign)
         return min(found, key=lambda p: abs(p.ppm - ppm)) if found else None
 
     def reference_to(self, observed_ppm: float, target_ppm: float) -> None:

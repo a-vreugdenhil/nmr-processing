@@ -46,6 +46,7 @@ def load_fid_1d(path) -> FID:
         solvent=str(acqus.get("SOLVENT", "")).strip("<>"),
         title=_read_title(path),
         path=str(path),
+        pulse_program=str(acqus.get("PULPROG", "")).strip("<>"),
     )
 
 
