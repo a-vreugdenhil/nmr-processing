@@ -876,3 +876,19 @@ def test_couplings_are_saved_with_the_session(glycan, tmp_path):
     win.clear_couplings_button.click()
     assert win.open_session(path)
     assert win.coupling_table.rowCount() == 1
+
+
+JMOD = Path(__file__).resolve().parent.parent / "testdata" / "glycan-1d-2d" / "14"
+
+
+def test_mixed_sign_box_follows_the_experiment_and_flip_inverts(window, qapp):
+    assert not window.mixed_sign_check.isChecked()  # 1H zg30
+    assert window.load_path(JMOD)
+    qapp.processEvents()
+    assert window.mixed_sign_check.isChecked()  # JMOD
+    window.auto_phase_button.click()
+    p0 = window.session.settings.p0
+    window.flip_phase_button.click()
+    assert (window.session.settings.p0 - p0) % 360.0 == pytest.approx(180.0)
+    window.mixed_sign_check.setChecked(False)
+    assert not window.session.settings.mixed_sign

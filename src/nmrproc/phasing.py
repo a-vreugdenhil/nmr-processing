@@ -1,11 +1,21 @@
-"""Automatic phase correction (ACME: Automated phase Correction based on Minimization of Entropy).
+"""Automatic phase correction.
 
-Reference: L. Chen et al., J. Magn. Reson. 158, 164-168 (2002).
+Two methods:
+
+* ``auto_phase``: ACME (Automated phase Correction based on Minimization of Entropy) with a
+  penalty for negative intensity. Best for ordinary spectra where all peaks should be positive.
+  Reference: L. Chen et al., J. Magn. Reson. 158, 164-168 (2002).
+* ``auto_phase_mixed``: for spectra with positive *and* negative peaks (JMOD/APT, DEPT-135).
+  It minimises the total absolute real intensity, which is smallest when every line is in pure
+  absorption whatever its sign, because dispersion components have long tails.
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 from scipy.optimize import minimize
+from scipy.signal import find_peaks
 
 from nmrproc.data import Spectrum
 from nmrproc.processing import phase_correct
@@ -63,5 +73,63 @@ def auto_phase(spectrum: Spectrum, gamma=20.0, p1_weight=0.5, p1_max=720.0, fit_
 
     # Convert from "pivot at tallest peak" to "pivot at left edge"; wrap p0 into (-180, 180].
     p0 = p0_pivot - p1 * pivot
+    p0 = (p0 + 180.0) % 360.0 - 180.0
+    return p0, p1
+
+
+# Pulse programs whose spectra normally contain negative peaks (Bruker names, case-insensitive).
+_MIXED_SIGN = re.compile(r"^(jmod|apt|dept)", re.IGNORECASE)
+
+
+def is_mixed_sign_experiment(pulse_program: str) -> bool:
+    """True for experiments (JMOD/APT, DEPT) whose peaks are expected to be both up and down."""
+    return bool(_MIXED_SIGN.match(pulse_program.strip()))
+
+
+def auto_phase_mixed(spectrum: Spectrum, p1_max=720.0, search_points=16384):
+    """Zero- and first-order phase (degrees) for a spectrum with positive and negative peaks.
+
+    Minimises the sum of the absolute real intensity. This is sign-independent, so it works for
+    JMOD/APT and DEPT-135 where the entropy method's negative-peak penalty fails. The search starts
+    from several first-order phases (on a thinned copy of the spectrum, for speed) and the best
+    one is refined on the full spectrum.
+
+    The overall sign is ambiguous for such spectra; the result is chosen so that the stronger
+    peaks are mostly positive (for JMOD, CH and CH3 then usually point up, as in TopSpin). Use a
+    180 degree flip if the opposite convention is wanted.
+
+    Returns (p0, p1) referred to the left edge of the spectrum (TopSpin convention).
+    """
+    spec = np.asarray(spectrum.data, dtype=complex)
+    n = len(spec)
+    pivot = float(np.argmax(np.abs(spec))) / n
+    step = max(1, n // search_points)
+    sub, x_sub = spec[::step], np.arange(0, n, step) / n
+    x_full = np.arange(n) / n
+
+    def cost(v, data, x):
+        p0, p1 = v  # p0 at the pivot
+        phase = np.deg2rad(p0 + p1 * (x - pivot))
+        return float(np.sum(np.abs((data * np.exp(-1j * phase)).real)))
+
+    bounds = [(None, None), (-p1_max, p1_max)]
+    grid = np.arange(0.0, 180.0, 10.0)
+    p0_start = float(grid[int(np.argmin([cost((p, 0.0), sub, x_sub) for p in grid]))])
+    best = None
+    for p1_start in (0.0, -180.0, 180.0, -360.0, 360.0):
+        res = minimize(cost, [p0_start, p1_start], args=(sub, x_sub), method="Nelder-Mead",
+                       bounds=bounds, options={"xatol": 0.01, "fatol": 1e-10, "maxiter": 800})
+        if best is None or res.fun < best.fun:
+            best = res
+    res = minimize(cost, best.x, args=(spec, x_full), method="Nelder-Mead", bounds=bounds,
+                   options={"xatol": 0.01, "fatol": 1e-10, "maxiter": 800})
+    p0_pivot, p1 = float(res.x[0]), float(res.x[1])
+    p0 = p0_pivot - p1 * pivot
+
+    # Choose the overall sign: the strong peaks should be mostly positive.
+    real = phase_correct(spec, p0, p1, 0.0).real
+    strong, _ = find_peaks(np.abs(real), height=0.1 * float(np.abs(real).max()))
+    if strong.size and np.sum(real[strong]) < 0:
+        p0 += 180.0
     p0 = (p0 + 180.0) % 360.0 - 180.0
     return p0, p1

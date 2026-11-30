@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 from scipy.signal import find_peaks
 
 from nmrproc.baseline import baseline_noise
@@ -18,7 +19,7 @@ class Peak:
 
 
 def pick_peaks(spectrum: Spectrum, snr=6.0, threshold=None, min_rel_height=0.0,
-               ppm_range=None) -> list[Peak]:
+               ppm_range=None, negative=False) -> list[Peak]:
     """Find peaks in the real part of the spectrum, ordered from high to low ppm.
 
     A point is a peak if it is a local maximum that is taller than ``threshold`` and rises at
@@ -26,14 +27,20 @@ def pick_peaks(spectrum: Spectrum, snr=6.0, threshold=None, min_rel_height=0.0,
     threshold is ``snr`` times the noise level measured in the signal-free regions. ``min_rel_height`` (a fraction of the
     tallest peak) can be used to hide small peaks, and ``ppm_range=(low, high)`` limits the
     search to part of the spectrum. Positions are refined to better than the point spacing.
+    With ``negative=True`` downward peaks are found as well (for JMOD/APT and DEPT spectra);
+    their ``height`` is negative.
     """
     y = spectrum.real
     if threshold is None:
         threshold = snr * baseline_noise(y)
     if min_rel_height:
-        threshold = max(threshold, min_rel_height * float(y.max()))
+        tallest = float(np.abs(y).max()) if negative else float(y.max())
+        threshold = max(threshold, min_rel_height * tallest)
     # Requiring prominence as well as height rejects noise bumps riding on the tails of big peaks.
     idx, _ = find_peaks(y, height=threshold, prominence=threshold)
+    if negative:
+        down, _ = find_peaks(-y, height=threshold, prominence=threshold)
+        idx = np.sort(np.concatenate([idx, down]))
     peaks = []
     dppm = float(spectrum.ppm[1] - spectrum.ppm[0])
     for i in idx:

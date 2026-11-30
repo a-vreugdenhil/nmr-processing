@@ -21,14 +21,15 @@ fluent in git**, so git instructions must be explicit, step by step.
 | 1D engine (FT, windows, phasing, referencing, baseline, peaks, integration) | Done, validated against TopSpin |
 | GUI (PySide6 + matplotlib): Process and Analyze tabs, sessions, exports | Done |
 | 1D adjustments round 1 (pivot line, slider feel, height fit, integral display, J tool) | Done |
+| Mixed-sign auto-phase (JMOD/APT, DEPT), negative peak labels, Flip 180° | Done |
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
 | 2D processing | **Not implemented**; recipes proven in scratch (section 6) |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
-| User guide | Not started |
+| User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 220 tests, about 1 minute. Run `pytest -ra`.
+Test suite: about 290 tests, about 1.5 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -42,9 +43,9 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `data.py` | `FID`, `Spectrum` dataclasses |
 | `io.py` | `load_bruker`, `load_fid_1d`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation) |
 | `processing.py` | apodization (`exponential`, `gaussian`, `sine`/`qsine`, `none`; `WINDOWS`), `zero_fill`, `fourier_transform`, `phase_correct`, `ppm_axis`, `process_1d(...)`, `set_reference`, `estimate_noise` |
-| `phasing.py` | `auto_phase` (ACME entropy minimization) |
+| `phasing.py` | `auto_phase` (ACME entropy minimization), `auto_phase_mixed` (minimum absolute real intensity, sign-independent), `is_mixed_sign_experiment` |
 | `baseline.py` | `find_baseline_points`, `fit_baseline` (Chebyshev), `correct_baseline`, `baseline_noise` |
-| `peaks.py` | `Peak`, `pick_peaks` (prominence + SNR, parabolic interpolation) |
+| `peaks.py` | `Peak`, `pick_peaks` (prominence + SNR, parabolic interpolation; `negative=True` also finds downward peaks) |
 | `integration.py` | `Integral`, `integrate`, `normalize_integrals`, `find_integral_regions`, `integral_trace` |
 | `coupling.py` | `Coupling`, `Multiplet`, `nearest_line`, `multiplet_lines`, `analyse_multiplet` (d/t/q/quint/sext/sept and dd), `hz_per_point` |
 | `export.py` | `peaks_to_csv`, `integrals_to_csv`, `couplings_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`) |
@@ -77,6 +78,15 @@ Bruker/TopSpin conventions (all validated against TopSpin output):
   `pi/ssb` if `ssb >= 2` else 0. Default zero-fill = 2x next power of two.
 - Auto-phase: ACME + negative-penalty (gamma=20, p1_weight=0.5, p1_max=720),
   pivot on tallest peak.
+- Mixed-sign auto-phase (`Settings.mixed_sign`, switched on at load when PULPROG starts with
+  `jmod`, `apt` or `dept`; GUI box "Mixed-sign peaks"): minimise sum |Re|, multi-start p1
+  (0, +/-180, +/-360) on a copy thinned to ~16k points, then polish on the full spectrum; sign
+  chosen so strong peaks are mostly positive (JMOD: CH/CH3 up, C/CH2 and CDCl3 down, as TopSpin).
+  JMOD corr vs TopSpin 0.9992 and stable across LB/SI. On ordinary spectra it also works but
+  ACME is slightly closer to TopSpin, so ACME stays the default. Our JMOD result differs from
+  the stored PHC0/PHC1 by ~10 deg at the carbonyls; per-peak phases suggest ours may be closer.
+- In mixed-sign mode peak labels and reference picking include negative peaks (labels drawn
+  underneath; extra headroom below in height fit).
 
 Session files (`.nmrproc`, JSON, `version: 1`): settings, reference value,
 regions, couplings (optional key; older files without it still open), view limits,
@@ -151,10 +161,8 @@ and checking correlation against `pdata/1/2rr` (via
 
 ## 7. Known limitations
 
-- **Auto-phase fails on 13C JMOD** (`glycan-1d-2d/14`): corr 0.92, 41%
-  negative peaks, large p1. TopSpin PHC0 = -16.6, PHC1 = -69.9; with those
-  values corr = 1.0000. ACME assumes mostly-positive peaks. Ideas: restrict
-  to positive-peak experiments and warn, or add a JMOD-aware mode.
+- Mixed-sign mode is chosen from the pulse program name only; a JMOD/DEPT run under an
+  unusual name needs the box ticked by hand.
 - Session `data_path` is absolute; a session moved to another machine relies
   on `data_path_relative`. Possible option: portable mode storing only the
   relative path (offered, undecided).
@@ -243,9 +251,13 @@ are untested until credentials exist; do a trial build first.
 2. 2D engine (`processing2d.py` or similar): COSY and edited HSQC from
    section 6, with tests against `pdata/1/2rr`; then contour GUI, 2D phasing,
    peak picking. Linear prediction should be a visible option, default on.
-   Open question: which other 2D experiments will students run (HMBC, NOESY,
-   TOCSY, DEPT)?
-3. Better auto-phase for JMOD / mixed-sign spectra.
+   Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
+   NOESY occasionally (phase-sensitive homonuclear, States/States-TPPI, so they
+   follow from a generic F1-encoding layer); DOSY occasionally (pseudo-2D: needs
+   diffusion fitting, not 2D FT; plan separately). 2D opens in its own window so
+   the 1D window stays uncluttered; one program, not separate 1D and 2D apps.
+   Freeze a stable 1D release (0.1.x) before 2D lands (0.2).
+3. ~~Better auto-phase for JMOD / mixed-sign spectra~~ (done).
 4. Portable session option.
 5. ~~Packaging~~ (done). Run the beta; collect feedback via GitHub issues. Get an
    Apple Developer ID (university account or fee waiver) and add the secrets.

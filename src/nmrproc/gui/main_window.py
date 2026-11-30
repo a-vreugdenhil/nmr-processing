@@ -302,11 +302,21 @@ class MainWindow(QtWidgets.QMainWindow):
             slider.slider.sliderReleased.connect(self._phase_touched)
         row = QtWidgets.QHBoxLayout()
         self.auto_phase_button = QtWidgets.QPushButton("Auto phase")
+        self.flip_phase_button = QtWidgets.QPushButton("Flip 180°")
+        self.flip_phase_button.setToolTip("Turn the spectrum upside down (zero order + 180°).")
         self.reset_phase_button = QtWidgets.QPushButton("Reset")
         self.auto_phase_button.clicked.connect(self._on_auto_phase)
+        self.flip_phase_button.clicked.connect(self._on_flip_phase)
         self.reset_phase_button.clicked.connect(self._on_reset_phase)
         row.addWidget(self.auto_phase_button)
+        row.addWidget(self.flip_phase_button)
         row.addWidget(self.reset_phase_button)
+        self.mixed_sign_check = QtWidgets.QCheckBox("Mixed-sign peaks (JMOD, APT, DEPT)")
+        self.mixed_sign_check.setToolTip(
+            "Auto phase allows peaks to point down as well as up. Ticked automatically for\n"
+            "JMOD, APT and DEPT experiments. The strongest peaks are made mostly positive;\n"
+            "use Flip 180° for the opposite convention.")
+        self.mixed_sign_check.toggled.connect(self._on_mixed_sign)
         self.pivot_check = QtWidgets.QCheckBox("Click spectrum to set pivot")
         self.pivot_check.toggled.connect(lambda on: self._set_mode(MODE_PIVOT if on else MODE_NONE))
         self.phase_label = QtWidgets.QLabel("")
@@ -314,6 +324,7 @@ class MainWindow(QtWidgets.QMainWindow):
         v.addWidget(self.p0_slider)
         v.addWidget(self.p1_slider)
         v.addLayout(row)
+        v.addWidget(self.mixed_sign_check)
         v.addWidget(self.pivot_check)
         v.addWidget(self.phase_label)
         col.addWidget(phase_box)
@@ -600,7 +611,9 @@ class MainWindow(QtWidgets.QMainWindow):
         segment = spec.real[visible]
         top, bottom = float(segment.max()), float(segment.min())
         span = (top - bottom) or 1.0
-        self.ax.set_ylim(bottom - 0.05 * span, top + 0.25 * span)  # headroom for labels
+        # Headroom for labels: above the spectrum, and below it too when peaks can point down.
+        below = 0.25 if self.session.settings.mixed_sign and bottom < 0 else 0.05
+        self.ax.set_ylim(bottom - below * span, top + 0.25 * span)
 
     def _draw_peaks(self):
         for artist in self._peak_artists:
@@ -608,18 +621,19 @@ class MainWindow(QtWidgets.QMainWindow):
         self._peak_artists = []
         lo, hi = sorted(self.ax.get_xlim())
         in_view = [p for p in self._peaks if lo <= p.ppm <= hi]
-        in_view.sort(key=lambda p: -p.height)
+        in_view.sort(key=lambda p: -abs(p.height))
         placed = []  # screen x positions of labels already drawn, so labels never overlap
         for p in in_view:
             x_px = self.ax.transData.transform((p.ppm, 0.0))[0]
             if any(abs(x_px - other) < MIN_LABEL_SPACING_PX for other in placed):
                 continue
             placed.append(x_px)
+            down = p.height < 0  # negative peaks (JMOD, DEPT) are labelled underneath
             self._peak_artists.append(
                 self.ax.annotate(
-                    f"{p.ppm:.3f}", xy=(p.ppm, p.height), xytext=(0, 4),
-                    textcoords="offset points", rotation=90, ha="center", va="bottom",
-                    fontsize=7,
+                    f"{p.ppm:.3f}", xy=(p.ppm, p.height), xytext=(0, -4 if down else 4),
+                    textcoords="offset points", rotation=90, ha="center",
+                    va="top" if down else "bottom", fontsize=7,
                 )
             )
             if len(placed) >= MAX_PEAK_LABELS:
@@ -1378,6 +1392,16 @@ class MainWindow(QtWidgets.QMainWindow):
         self._sync_controls()
         self.refresh()
 
+    def _on_flip_phase(self):
+        self._phase_touched()
+        self.session.flip_phase()
+        self._sync_controls()
+        self.refresh()
+
+    def _on_mixed_sign(self, checked):
+        self.session.settings.mixed_sign = checked
+        self.refresh()  # negative peaks are labelled only in mixed-sign mode
+
     def _on_reset_phase(self):
         self._phase_touched()
         self.session.reset_phase()
@@ -1423,6 +1447,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _set_controls_enabled(self, enabled: bool):
         for widget in (self.window_combo, self.lb_spin, self.gb_spin, self.ssb_spin,
                        self.zf_combo, self.p0_slider, self.p1_slider, self.auto_phase_button,
+                       self.flip_phase_button, self.mixed_sign_check,
                        self.reset_phase_button, self.pivot_check, self.baseline_check,
                        self.order_spin, self.autofit_check, self.reset_view_button,
                        self.reference_button, self.clear_reference_button, self.peaks_check,
@@ -1443,7 +1468,8 @@ class MainWindow(QtWidgets.QMainWindow):
         s = self.session.settings
         widgets = (self.window_combo, self.lb_spin, self.gb_spin, self.ssb_spin, self.zf_combo,
                    self.order_spin, self.snr_spin, self.baseline_check, self.peaks_check,
-                   self.integrals_check, self.integral_snr_spin, self.couplings_check)
+                   self.integrals_check, self.integral_snr_spin, self.couplings_check,
+                   self.mixed_sign_check)
         for w in widgets:
             w.blockSignals(True)
         self.window_combo.setCurrentIndex(self.window_combo.findData(s.window))
@@ -1463,6 +1489,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.integrals_check.setChecked(s.show_integrals)
         self.integral_snr_spin.setValue(s.integral_snr)
         self.couplings_check.setChecked(s.show_couplings)
+        self.mixed_sign_check.setChecked(s.mixed_sign)
         for w in widgets:
             w.blockSignals(False)
         for widget, shown in ((self.lb_spin, s.window in ("exponential", "gaussian")),
