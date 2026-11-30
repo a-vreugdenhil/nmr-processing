@@ -49,3 +49,21 @@ def couplings_to_csv(path, couplings, sf_mhz: float) -> None:
         writer.writerow(["ppm_a", "ppm_b", "j_hz"])
         for c in couplings:
             writer.writerow([f"{c.ppm_a:.5f}", f"{c.ppm_b:.5f}", f"{c.hz(sf_mhz):.3f}"])
+
+
+def cross_peaks_to_csv(path, peaks, nucleus_f2: str = "", nucleus_f1: str = "",
+                       tallest: float | None = None) -> None:
+    """Write 2D cross peaks (number, F2 and F1 shifts, intensity) as CSV.
+
+    Intensity is given both as the raw spectrum value and, if ``tallest`` is given, as a
+    percentage of the tallest point (negative for negative peaks).
+    """
+    f2 = f"f2_{nucleus_f2}_ppm" if nucleus_f2 else "f2_ppm"
+    f1 = f"f1_{nucleus_f1}_ppm" if nucleus_f1 else "f1_ppm"
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["number", f2, f1, "intensity", "percent_of_tallest"])
+        for n, p in enumerate(peaks, start=1):
+            percent = f"{100.0 * p.height / tallest:.2f}" if tallest else ""
+            writer.writerow([n, f"{p.ppm_f2:.4f}", f"{p.ppm_f1:.4f}", f"{p.height:.6g}",
+                             percent])

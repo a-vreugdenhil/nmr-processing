@@ -11,6 +11,7 @@ from nmrproc.export import spectrum_to_csv
 from nmrproc.gui.session import Session
 from nmrproc.gui.sessionfile import (
     FORMAT,
+    NEWEST_VERSION,
     VERSION,
     SessionFileError,
     apply_session_data,
@@ -169,7 +170,7 @@ def test_binary_and_missing_files_are_rejected_politely(tmp_path):
 
 def test_a_newer_session_format_asks_for_a_program_update(tmp_path):
     payload = valid_payload(tmp_path)
-    payload["version"] = VERSION + 1
+    payload["version"] = NEWEST_VERSION + 1
     with pytest.raises(SessionFileError, match="newer version"):
         read_session_file(write_json(tmp_path / "new.nmrproc", payload))
     payload["version"] = "one"

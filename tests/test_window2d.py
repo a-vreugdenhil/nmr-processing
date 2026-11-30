@@ -105,6 +105,12 @@ from nmrproc.gui.main_window import MainWindow
 from nmrproc.gui.window2d import TRACE_NONE, TRACE_PROJECTION, Window2D
 
 
+@pytest.fixture(autouse=True)
+def never_block_on_the_unsaved_work_dialog(monkeypatch):
+    """Tests close windows with unsaved changes; answer the prompt instead of waiting."""
+    monkeypatch.setattr(Window2D, "_ask_unsaved", lambda self: "discard")
+
+
 @pytest.fixture(scope="module")
 def qapp():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
@@ -292,4 +298,120 @@ def test_unreadable_2d_folder_is_reported(qapp, monkeypatch, tmp_path):
     main = MainWindow()
     assert main.load_path(broken) is False
     assert len(shown) == 1 and main._windows_2d == []
+    main.close()
+
+
+# ---- cross peaks and sessions in the window -------------------------------------------------------
+
+
+@needs_data
+def test_pick_add_delete_and_export_peaks(hsqc, tmp_path):
+    assert not hsqc.export_peaks_action.isEnabled()
+    found = hsqc.pick_peaks_in_view()
+    assert found >= 10 and hsqc.peak_table.rowCount() == found
+    assert hsqc._peak_artists  # markers (and numbers) drawn
+    assert hsqc.windowTitle().endswith("*")  # unsaved work
+    hsqc.peak_table.selectRow(0)
+    hsqc.delete_peak_button.click()
+    assert hsqc.peak_table.rowCount() == found - 1
+    hsqc.add_peak_button.click()
+    assert hsqc.mode_label.isVisibleTo(hsqc) and "Peak mode" in hsqc.mode_label.text()
+    x, y = hsqc.ax.transData.transform((4.62, 88.3))
+    before = hsqc.peak_table.rowCount()
+    hsqc._on_press(MouseEvent("button_press_event", hsqc.canvas, x, y, button=1))
+    assert hsqc.peak_table.rowCount() in (before, before + 1)  # re-adding a peak never duplicates
+    assert hsqc.add_peak_button.isChecked()  # stays on for more clicks
+    hsqc._set_mode("none")
+    out = tmp_path / "x.csv"
+    assert hsqc.export_peaks(out)
+    assert len(out.read_text(encoding="utf-8").splitlines()) == hsqc.peak_table.rowCount() + 1
+    hsqc.labels_check.setChecked(False)
+    assert not any(hasattr(a, "get_text") for a in hsqc._peak_artists)
+    hsqc.clear_peaks_button.click()
+    assert hsqc.peak_table.rowCount() == 0 and not hsqc.export_peaks_action.isEnabled()
+
+
+@needs_data
+def test_reference_and_peak_modes_are_exclusive(hsqc):
+    hsqc.reference_button.click()
+    hsqc.add_peak_button.click()
+    assert hsqc.add_peak_button.isChecked() and not hsqc.reference_button.isChecked()
+    hsqc._set_mode("none")
+    assert not hsqc.mode_label.isVisibleTo(hsqc)
+
+
+@needs_data
+def test_cosy_diagonal_option(cosy):
+    assert cosy.diagonal_check.isVisibleTo(cosy) and not cosy.diagonal_check.isChecked()
+    without = cosy.pick_peaks_in_view()
+    cosy.diagonal_check.setChecked(True)
+    assert cosy.pick_peaks_in_view() > without
+
+
+@needs_data
+def test_save_and_reopen_a_2d_session(hsqc, qapp, tmp_path):
+    hsqc.size_combos["f2"].setCurrentIndex(hsqc.size_combos["f2"].findData(1024))
+    _flush(qapp, hsqc)
+    hsqc.level_spin.setValue(4.0)
+    hsqc.trace_combos["f1"].setCurrentIndex(hsqc.trace_combos["f1"].findData(TRACE_NONE))
+    hsqc.ax.set_xlim(5.8, 3.7)
+    hsqc.ax.set_ylim(100, 55)
+    hsqc.pick_peaks_in_view()
+    path = tmp_path / "copy" / "glycan-hsqc.nmrproc"
+    path.parent.mkdir()
+    assert hsqc.save_session_as(path)
+    assert not hsqc.windowTitle().endswith("*") and "glycan-hsqc.nmrproc" in hsqc.windowTitle()
+
+    main = MainWindow()
+    assert main.open_session(path)  # a 2D session opens a 2D window
+    reopened = main._windows_2d[-1]
+    qapp.processEvents()
+    assert reopened.session.snapshot() == hsqc.session.snapshot()
+    assert reopened.level_spin.value() == pytest.approx(4.0)
+    assert reopened.trace_combos["f1"].currentData() == TRACE_NONE
+    assert reopened.ax.get_xlim() == pytest.approx((5.8, 3.7))
+    assert reopened.peak_table.rowCount() == hsqc.peak_table.rowCount()
+    assert not reopened.windowTitle().endswith("*")
+    reopened.close()
+    main.close()
+
+
+@needs_data
+def test_closing_with_unsaved_work_asks(hsqc, monkeypatch):
+    from PySide6 import QtGui
+
+    hsqc.pick_peaks_in_view()
+    monkeypatch.setattr(Window2D, "_ask_unsaved", lambda self: "cancel")
+    event = QtGui.QCloseEvent()
+    hsqc.closeEvent(event)
+    assert not event.isAccepted()
+    monkeypatch.setattr(Window2D, "_ask_unsaved", lambda self: "discard")
+    event = QtGui.QCloseEvent()
+    hsqc.closeEvent(event)
+    assert event.isAccepted()
+
+
+@needs_data
+def test_contour_and_view_changes_are_not_unsaved_work(hsqc):
+    hsqc.level_spin.setValue(7.0)
+    hsqc.ax.set_xlim(5.0, 4.0)
+    assert not hsqc._is_dirty()
+
+
+@needs_data
+def test_opening_a_2d_session_leaves_1d_work_alone(qapp, monkeypatch, tmp_path, hsqc):
+    path = tmp_path / "h.nmrproc"
+    assert hsqc.save_session_as(path)
+    monkeypatch.setattr(MainWindow, "_ask_unsaved", lambda self: pytest.fail("no question"))
+    main = MainWindow()
+    assert main.load_path(PROTON)
+    main.p0_slider.spin.setValue(33.0)
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName",
+                        lambda *a, **k: (str(path), ""))
+    main.open_session_dialog()
+    assert len(main._windows_2d) == 1
+    assert main.session.settings.p0 == pytest.approx(33.0)
+    for window in list(main._windows_2d):
+        window.close()
+    monkeypatch.setattr(MainWindow, "_ask_unsaved", lambda self: "discard")
     main.close()

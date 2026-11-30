@@ -14,6 +14,7 @@ from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from nmrproc import __version__
+from nmrproc.export import cross_peaks_to_csv
 from nmrproc.gui.session2d import (
     LEVEL_FACTOR,
     SIZE_CHOICES,
@@ -21,6 +22,8 @@ from nmrproc.gui.session2d import (
     reduce_for_display,
     wrap_angle,
 )
+from nmrproc.gui.sessionfile import EXTENSION
+from nmrproc.gui.sessionfile2d import apply_session_2d, resolve_trace, save_session_2d
 from nmrproc.gui.widgets import SliderSpin
 
 WINDOW_CHOICES = (  # (menu text, engine name)
@@ -38,28 +41,41 @@ TRACE_COLOUR = "#333333"
 MAX_CONTOUR_POINTS = 700  # contour at most this many points per axis (about screen resolution)
 REPROCESS_DELAY_MS = 150  # wait this long after the last change before reprocessing
 TRACE_PROJECTION, TRACE_NONE, TRACE_CHOOSE = "projection", "none", "choose"
-REFERENCE_HINT = ("Reference mode: click on a cross peak (or diagonal peak) to use as the "
-                  "reference.  (Esc to cancel)")
+MODE_NONE, MODE_REFERENCE, MODE_ADD_PEAK = "none", "reference", "add-peak"
+MODE_HINTS = {
+    MODE_REFERENCE: "Reference mode: click on a cross peak (or diagonal peak) to use as the "
+                    "reference.  (Esc to cancel)",
+    MODE_ADD_PEAK: "Peak mode: click near a cross peak to add it to the list; click as many as "
+                   "you like.  (Esc to finish)",
+}
+PEAK_COLOUR = "#111111"
+SELECTED_COLOUR = "#e67e00"
+MAX_PEAK_LABELS = 200
 
 
 class Window2D(QtWidgets.QMainWindow):
     """A window showing one 2D data set. Raises if the folder cannot be loaded."""
 
-    def __init__(self, path, parent=None):
+    def __init__(self, path, parent=None, session_data=None, session_path=None):
         super().__init__(parent)
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         self.session = Session2D()
         fid = self.session.load(path)
+        display = {}
+        if session_data is not None:  # raises SessionFileError before any window is built
+            display = apply_session_2d(self.session, session_data)
         self._spectrum = None
         self._contours = []
-        self._reference_mode = False
+        self._peak_artists = []
+        self._mode = MODE_NONE
         self._last_dir = str(Path(path).parent.parent)
+        self._save_dir = str(Path(session_path).parent) if session_path else self._last_dir
+        self._session_path = Path(session_path) if session_path else None
+        self._name = f"{Path(path).parent.name}/{Path(path).name}"
         self._reprocess_timer = QtCore.QTimer(self, singleShot=True, interval=REPROCESS_DELAY_MS)
         self._reprocess_timer.timeout.connect(self.refresh)
         self._view_timer = QtCore.QTimer(self, singleShot=True, interval=0)
         self._view_timer.timeout.connect(self._redraw_view)
-        name = f"{Path(path).parent.name}/{Path(path).name}"
-        self.setWindowTitle(f"nmrproc {__version__} - 2D: {name}")
         self.resize(1250, 820)
         self._build_menu()
         self._build_ui()
@@ -70,9 +86,47 @@ class Window2D(QtWidgets.QMainWindow):
         self.level_spin.blockSignals(True)
         self.level_spin.setValue(self.session.default_lowest_level())
         self.level_spin.blockSignals(False)
-        self._draw_contours()
-        self.canvas.draw_idle()
+        self._apply_display(display, session_path)
+        self._update_reference_label()
+        self._update_peak_table()
+        self._redraw_view()
+        self._saved_snapshot = self.session.snapshot()
+        self._update_title()
         self.statusBar().showMessage("Move the mouse over the spectrum to read off shifts.")
+
+    def _update_title(self):
+        title = f"nmrproc {__version__} - 2D: {self._name}"
+        if self._session_path is not None:
+            title += f" ({self._session_path.name})"
+        self.setWindowTitle(title + (" *" if self._is_dirty() else ""))
+
+    def _apply_display(self, display: dict, session_path) -> None:
+        """Restore a saved session's contour levels, axis spectra and view."""
+        if "lowest_level" in display:
+            self.level_spin.blockSignals(True)
+            self.level_spin.setValue(display["lowest_level"])
+            self.level_spin.blockSignals(False)
+        if "levels" in display:
+            self.count_spin.blockSignals(True)
+            self.count_spin.setValue(display["levels"])
+            self.count_spin.blockSignals(False)
+        for key, check in (("positive", self.positive_check), ("negative", self.negative_check)):
+            if key in display:
+                check.blockSignals(True)
+                check.setChecked(display[key])
+                check.blockSignals(False)
+        for dim, entry in display.get("traces", {}).items():
+            choice = resolve_trace(entry, session_path) if session_path else None
+            combo = self.trace_combos[dim]
+            index = combo.findData(choice) if choice else -1
+            if index >= 0:
+                combo.setCurrentIndex(index)
+            elif choice and not self._add_trace_folder(dim, choice):
+                combo.setCurrentIndex(0)
+        view = display.get("view")
+        if view:
+            self.ax.set_xlim(*view["xlim"], emit=False)
+            self.ax.set_ylim(*view["ylim"], emit=False)
 
     # ---- construction ----------------------------------------------------------------------
 
@@ -86,6 +140,18 @@ class Window2D(QtWidgets.QMainWindow):
 
     def _build_menu(self):
         file_menu = self.menuBar().addMenu("&File")
+        self.save_action = QtGui.QAction("&Save session", self)
+        self.save_action.setShortcut(QtGui.QKeySequence.StandardKey.Save)
+        self.save_action.triggered.connect(lambda _c=False: self.save_session())
+        self.save_as_action = QtGui.QAction("Save session &as...", self)
+        self.save_as_action.setShortcut(QtGui.QKeySequence("Ctrl+Shift+S"))
+        self.save_as_action.triggered.connect(lambda _c=False: self.save_session_as())
+        self.export_peaks_action = QtGui.QAction("Export &cross peaks (CSV)...", self)
+        self.export_peaks_action.triggered.connect(lambda _c=False: self.export_peaks())
+        file_menu.addAction(self.save_action)
+        file_menu.addAction(self.save_as_action)
+        file_menu.addSeparator()
+        file_menu.addAction(self.export_peaks_action)
         save_image = QtGui.QAction("Save &image...", self)
         save_image.triggered.connect(lambda _c=False: self.toolbar.save_figure())
         close = QtGui.QAction("&Close window", self)
@@ -121,13 +187,13 @@ class Window2D(QtWidgets.QMainWindow):
         self.ax.callbacks.connect("ylim_changed", self._on_view_changed)
         self.canvas.mpl_connect("motion_notify_event", self._on_motion)
         self.canvas.mpl_connect("button_press_event", self._on_press)
-        self.mode_label = QtWidgets.QLabel(REFERENCE_HINT)
+        self.mode_label = QtWidgets.QLabel("")
         self.mode_label.setWordWrap(True)
         self.mode_label.setStyleSheet("background: #fff3c4; border: 1px solid #e0c36a; "
                                       "padding: 4px; font-weight: bold;")
         self.mode_label.hide()
         QtGui.QShortcut(QtGui.QKeySequence(QtCore.Qt.Key.Key_Escape), self,
-                        activated=lambda: self._set_reference_mode(False))
+                        activated=lambda: self._set_mode(MODE_NONE))
         box = QtWidgets.QVBoxLayout()
         box.addWidget(self.toolbar)
         box.addWidget(self.mode_label)
@@ -267,11 +333,57 @@ class Window2D(QtWidgets.QMainWindow):
         form.addRow(f"Left ({fid.f1.nucleus})", self.trace_combos["f1"])
         col.addWidget(trace_box)
 
+        peak_box = QtWidgets.QGroupBox("Cross peaks")
+        v = QtWidgets.QVBoxLayout(peak_box)
+        row = QtWidgets.QHBoxLayout()
+        self.pick_button = QtWidgets.QPushButton("Pick peaks in view")
+        self.pick_button.setToolTip("Find every peak in the visible region that is above the "
+                                    "lowest contour level\n(replaces peaks already picked there).")
+        self.pick_button.clicked.connect(self.pick_peaks_in_view)
+        self.add_peak_button = QtWidgets.QPushButton("Add peak: click")
+        self.add_peak_button.setCheckable(True)
+        self.add_peak_button.toggled.connect(
+            lambda on: self._set_mode(MODE_ADD_PEAK if on else MODE_NONE))
+        row.addWidget(self.pick_button)
+        row.addWidget(self.add_peak_button)
+        v.addLayout(row)
+        self.diagonal_check = QtWidgets.QCheckBox("Include diagonal peaks")
+        self.diagonal_check.setToolTip("When off, automatic picking skips peaks on the diagonal.")
+        self.diagonal_check.toggled.connect(self._on_diagonal)
+        self.diagonal_check.setVisible(fid.homonuclear)
+        self.labels_check = QtWidgets.QCheckBox("Show peak numbers")
+        self.labels_check.setChecked(True)
+        self.labels_check.toggled.connect(lambda _on: self._redraw_peaks_only())
+        v.addWidget(self.diagonal_check)
+        v.addWidget(self.labels_check)
+        self.peak_table = QtWidgets.QTableWidget(0, 4)
+        self.peak_table.setHorizontalHeaderLabels(
+            ["#", f"F2 {fid.f2.nucleus}", f"F1 {fid.f1.nucleus}", "Intensity"])
+        self.peak_table.verticalHeader().setVisible(False)
+        self.peak_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.peak_table.setSelectionBehavior(
+            QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.peak_table.horizontalHeader().setSectionResizeMode(
+            QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.peak_table.setMinimumHeight(170)
+        self.peak_table.itemSelectionChanged.connect(self._redraw_peaks_only)
+        v.addWidget(self.peak_table)
+        row = QtWidgets.QHBoxLayout()
+        self.delete_peak_button = QtWidgets.QPushButton("Delete selected")
+        self.delete_peak_button.clicked.connect(self._on_delete_peaks)
+        self.clear_peaks_button = QtWidgets.QPushButton("Clear all")
+        self.clear_peaks_button.clicked.connect(self._on_clear_peaks)
+        row.addWidget(self.delete_peak_button)
+        row.addWidget(self.clear_peaks_button)
+        v.addLayout(row)
+        col.addWidget(peak_box)
+
         ref_box = QtWidgets.QGroupBox("Reference and view")
         v = QtWidgets.QVBoxLayout(ref_box)
         self.reference_button = QtWidgets.QPushButton("Set reference: click a peak")
         self.reference_button.setCheckable(True)
-        self.reference_button.toggled.connect(self._set_reference_mode)
+        self.reference_button.toggled.connect(
+            lambda on: self._set_mode(MODE_REFERENCE if on else MODE_NONE))
         self.clear_reference_button = QtWidgets.QPushButton("Clear reference")
         self.clear_reference_button.clicked.connect(self._on_clear_reference)
         self.reference_label = QtWidgets.QLabel("Not referenced.")
@@ -311,7 +423,8 @@ class Window2D(QtWidgets.QMainWindow):
 
     def _sync_controls(self):
         s = self.session.settings
-        widgets = [self.lp_check, self.sym_check, *self.window_combos.values(),
+        widgets = [self.lp_check, self.sym_check, self.diagonal_check,
+                   *self.window_combos.values(),
                    *self.lb_spins.values(), *self.ssb_spins.values(), *self.size_combos.values()]
         for w in widgets:
             w.blockSignals(True)
@@ -329,6 +442,7 @@ class Window2D(QtWidgets.QMainWindow):
             self.ssb_spins[dim].setEnabled(d.window in ("sine", "qsine"))
         self.lp_check.setChecked(s.linear_prediction)
         self.sym_check.setChecked(s.symmetrize)
+        self.diagonal_check.setChecked(not self.session.skip_diagonal)
         for w in widgets:
             w.blockSignals(False)
         for (dim, name), slider in self.phase_sliders.items():
@@ -344,6 +458,7 @@ class Window2D(QtWidgets.QMainWindow):
 
     def _schedule(self):
         self._reprocess_timer.start()
+        self._update_title()
 
     def _on_window(self, dim):
         d = getattr(self.session.settings, dim)
@@ -381,11 +496,13 @@ class Window2D(QtWidgets.QMainWindow):
             self.session.auto_phase()
         self._sync_controls()
         self.refresh()
+        self._update_title()
 
     def _on_reset_phase(self):
         self.session.reset_phase()
         self._sync_controls()
         self.refresh()
+        self._update_title()
 
     def _on_levels(self, *_args):
         self._draw_contours()
@@ -418,17 +535,25 @@ class Window2D(QtWidgets.QMainWindow):
 
     # ---- referencing -------------------------------------------------------------------------
 
-    def _set_reference_mode(self, on):
-        self._reference_mode = bool(on)
-        self.reference_button.blockSignals(True)
-        self.reference_button.setChecked(self._reference_mode)
-        self.reference_button.blockSignals(False)
-        self.mode_label.setVisible(self._reference_mode)
-        if self._reference_mode and self.toolbar.mode:  # release zoom/pan so clicks reach us
+    def _set_mode(self, mode):
+        """Only one click mode (reference or add peak) is active at a time; Esc ends it."""
+        self._mode = mode
+        for button, button_mode in ((self.reference_button, MODE_REFERENCE),
+                                    (self.add_peak_button, MODE_ADD_PEAK)):
+            button.blockSignals(True)
+            button.setChecked(mode == button_mode)
+            button.blockSignals(False)
+        self.mode_label.setText(MODE_HINTS.get(mode, ""))
+        self.mode_label.setVisible(mode != MODE_NONE)
+        if mode != MODE_NONE and self.toolbar.mode:  # release zoom/pan so clicks reach us
             if "zoom" in str(self.toolbar.mode):
                 self.toolbar.zoom()
             elif "pan" in str(self.toolbar.mode):
                 self.toolbar.pan()
+
+    @property
+    def _reference_mode(self) -> bool:
+        return self._mode == MODE_REFERENCE
 
     def ask_reference_values(self, ppm_f2, ppm_f1):
         """Ask for the true shifts of the clicked peak; returns (f2, f1) or None if cancelled."""
@@ -459,12 +584,14 @@ class Window2D(QtWidgets.QMainWindow):
         """Reference using the peak nearest a click; True if the axes were changed."""
         peak_f2, peak_f1 = self.session.nearest_peak(ppm_f2, ppm_f1)
         values = self.ask_reference_values(peak_f2, peak_f1)
-        self._set_reference_mode(False)
+        self._set_mode(MODE_NONE)
         if values is None:
             return False
         self.session.reference_to(peak_f2, values[0], peak_f1, values[1])
         self._update_reference_label()
         self.refresh(keep_view_shifted=True)
+        self._update_peak_table()
+        self._update_title()
         return True
 
     def _on_clear_reference(self):
@@ -473,6 +600,8 @@ class Window2D(QtWidgets.QMainWindow):
         self._update_reference_label()
         self._shift_view(-old_f2, -old_f1)
         self.refresh()
+        self._update_peak_table()
+        self._update_title()
 
     def _update_reference_label(self):
         s = self.session
@@ -502,9 +631,12 @@ class Window2D(QtWidgets.QMainWindow):
             f"{event.ydata:.3f} ppm    intensity: {100 * spec.data[i, j] / top:+.1f}% of tallest")
 
     def _on_press(self, event):
-        if (self._reference_mode and event.inaxes is self.ax and event.button == 1
-                and not self.toolbar.mode):
+        if event.inaxes is not self.ax or event.button != 1 or self.toolbar.mode:
+            return
+        if self._mode == MODE_REFERENCE:
             self.reference_at(event.xdata, event.ydata)
+        elif self._mode == MODE_ADD_PEAK:
+            self.add_peak_at(event.xdata, event.ydata)
 
     # ---- drawing ------------------------------------------------------------------------------
 
@@ -527,6 +659,7 @@ class Window2D(QtWidgets.QMainWindow):
     def _redraw_view(self):
         self._draw_contours()
         self._draw_traces()
+        self._draw_peaks()
         self.canvas.draw_idle()
 
     def _visible(self):
@@ -611,6 +744,208 @@ class Window2D(QtWidgets.QMainWindow):
                 trace_ax.plot(values, ppm, color=TRACE_COLOUR, linewidth=0.7)
                 trace_ax.set_xlim(limits[1], limits[0])
                 trace_ax.set_ylim(ylim, emit=False)
+
+    # ---- cross peaks ---------------------------------------------------------------------------
+
+    def _view_region(self):
+        (x0, x1), (y0, y1) = sorted(self.ax.get_xlim()), sorted(self.ax.get_ylim())
+        return x0, x1, y0, y1
+
+    def pick_peaks_in_view(self) -> int:
+        """Pick all peaks above the lowest contour in the visible region; returns how many."""
+        threshold = float(self.contour_levels()[0])
+        negative = (self.session.phase_sensitive and self.negative_check.isChecked())
+        with self._busy():
+            found = self.session.pick_peaks(threshold, negative=negative,
+                                            region=self._view_region())
+        self._update_peak_table()
+        self._redraw_peaks_only()
+        self._update_title()
+        self.statusBar().showMessage(f"Picked {found} peaks in view "
+                                     f"({len(self.session.peaks)} in the list).", 8000)
+        return found
+
+    def add_peak_at(self, ppm_f2, ppm_f1):
+        peak = self.session.add_peak_near(ppm_f2, ppm_f1)
+        self._update_peak_table()
+        self._redraw_peaks_only()
+        self._update_title()
+        self.statusBar().showMessage(f"Added peak at F2 {peak.ppm_f2:.3f}, "
+                                     f"F1 {peak.ppm_f1:.3f} ppm.", 8000)
+        return peak
+
+    def _on_diagonal(self, checked):
+        self.session.skip_diagonal = not checked
+        self._update_title()
+
+    def _selected_peak_rows(self) -> list[int]:
+        return sorted({index.row() for index in self.peak_table.selectedIndexes()})
+
+    def _on_delete_peaks(self):
+        self.session.remove_peaks(self._selected_peak_rows())
+        self._update_peak_table()
+        self._redraw_peaks_only()
+        self._update_title()
+
+    def _on_clear_peaks(self):
+        self.session.clear_peaks()
+        self._update_peak_table()
+        self._redraw_peaks_only()
+        self._update_title()
+
+    def _update_peak_table(self):
+        peaks = self.session.displayed_peaks()
+        top = float(np.abs(self._spectrum.data).max()) if self._spectrum is not None else 0.0
+        decimals = {name: (3 if nucleus == "1H" else 2) for name, nucleus in
+                    (("f2", self.session.fid.f2.nucleus), ("f1", self.session.fid.f1.nucleus))}
+        table = self.peak_table
+        table.blockSignals(True)
+        table.setRowCount(len(peaks))
+        for row, p in enumerate(peaks):
+            percent = f"{100.0 * p.height / top:+.1f}%" if top else ""
+            for col, text in enumerate((str(row + 1), f"{p.ppm_f2:.{decimals['f2']}f}",
+                                        f"{p.ppm_f1:.{decimals['f1']}f}", percent)):
+                item = QtWidgets.QTableWidgetItem(text)
+                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+                table.setItem(row, col, item)
+        table.blockSignals(False)
+        has = bool(peaks)
+        self.delete_peak_button.setEnabled(has)
+        self.clear_peaks_button.setEnabled(has)
+        self.export_peaks_action.setEnabled(has)
+
+    def _draw_peaks(self):
+        for artist in self._peak_artists:
+            artist.remove()
+        self._peak_artists = []
+        peaks = self.session.displayed_peaks()
+        if not peaks:
+            return
+        selected = set(self._selected_peak_rows())
+        x0, x1, y0, y1 = self._view_region()
+        xlim, ylim = self.ax.get_xlim(), self.ax.get_ylim()
+        labels = 0
+        for n, p in enumerate(peaks):
+            if not (x0 <= p.ppm_f2 <= x1 and y0 <= p.ppm_f1 <= y1):
+                continue
+            colour = SELECTED_COLOUR if n in selected else PEAK_COLOUR
+            (marker,) = self.ax.plot(p.ppm_f2, p.ppm_f1, marker="+", color=colour,
+                                     markersize=11 if n in selected else 8, mew=1.2)
+            self._peak_artists.append(marker)
+            if self.labels_check.isChecked() and labels < MAX_PEAK_LABELS:
+                self._peak_artists.append(self.ax.annotate(
+                    str(n + 1), (p.ppm_f2, p.ppm_f1), xytext=(4, 3),
+                    textcoords="offset points", fontsize=7, color=colour))
+                labels += 1
+        self.ax.set_xlim(xlim, emit=False)
+        self.ax.set_ylim(ylim, emit=False)
+
+    def _redraw_peaks_only(self):
+        self._draw_peaks()
+        self.canvas.draw_idle()
+
+    def export_peaks(self, path=None) -> bool:
+        """Write the cross-peak list as CSV; True if written."""
+        peaks = self.session.displayed_peaks()
+        if not peaks:
+            return False
+        if path is None:
+            path = self._ask_save_path("Export cross peaks",
+                                       f"{self._default_stem()}-crosspeaks.csv",
+                                       "CSV files (*.csv)")
+            if not path:
+                return False
+        fid = self.session.fid
+        top = float(np.abs(self._spectrum.data).max()) if self._spectrum is not None else None
+        try:
+            cross_peaks_to_csv(path, peaks, fid.f2.nucleus, fid.f1.nucleus, tallest=top)
+        except OSError as exc:
+            QtWidgets.QMessageBox.critical(self, "Could not export", f"{path}\n\n{exc}")
+            return False
+        self.statusBar().showMessage(f"Exported {len(peaks)} cross peaks to {path}", 8000)
+        return True
+
+    # ---- sessions ------------------------------------------------------------------------------
+
+    def _default_stem(self) -> str:
+        return self._name.replace("/", "-")
+
+    def _ask_save_path(self, title, default_name, file_filter):
+        path, _ = QtWidgets.QFileDialog.getSaveFileName(
+            self, title, str(Path(self._save_dir) / default_name), file_filter)
+        if path:
+            self._save_dir = str(Path(path).parent)
+        return path
+
+    def display_state(self) -> dict:
+        """Contour, axis-spectrum and view choices for the session file."""
+        traces = {}
+        for dim, combo in self.trace_combos.items():
+            choice = combo.currentData()
+            traces[dim] = TRACE_PROJECTION if choice in (None, TRACE_CHOOSE) else choice
+        return {
+            "lowest_level": float(self.level_spin.value()),
+            "levels": int(self.count_spin.value()),
+            "positive": self.positive_check.isChecked(),
+            "negative": self.negative_check.isChecked(),
+            "view": {"xlim": [float(v) for v in self.ax.get_xlim()],
+                     "ylim": [float(v) for v in self.ax.get_ylim()]},
+            "traces": traces,
+        }
+
+    def _is_dirty(self) -> bool:
+        return getattr(self, "_saved_snapshot", None) is not None and \
+            self.session.snapshot() != self._saved_snapshot
+
+    def save_session(self, path=None) -> bool:
+        """Save to the session file in use (or ask for one). Returns True if saved."""
+        path = path or self._session_path
+        if path is None:
+            return self.save_session_as()
+        return self._write_session(Path(path))
+
+    def save_session_as(self, path=None) -> bool:
+        path = path or self._ask_save_path("Save 2D session", f"{self._default_stem()}{EXTENSION}",
+                                           f"nmrproc sessions (*{EXTENSION})")
+        if not path:
+            return False
+        path = Path(path)
+        if path.suffix.lower() != EXTENSION:
+            path = path.with_name(path.name + EXTENSION)
+        return self._write_session(path)
+
+    def _write_session(self, path: Path) -> bool:
+        try:
+            save_session_2d(self.session, path, display=self.display_state())
+        except OSError as exc:
+            QtWidgets.QMessageBox.critical(self, "Could not save session", f"{path}\n\n{exc}")
+            return False
+        self._session_path = path
+        self._saved_snapshot = self.session.snapshot()
+        self._save_dir = str(path.parent)
+        self._update_title()
+        self.statusBar().showMessage(f"Session saved to {path}", 8000)
+        return True
+
+    def _ask_unsaved(self) -> str:
+        """Ask what to do about unsaved work: 'save', 'discard' or 'cancel'."""
+        box = QtWidgets.QMessageBox
+        answer = box.question(
+            self, "Unsaved work",
+            "The processing, reference or cross peaks of this 2D spectrum have not been saved."
+            "\n\nSave them to a session file first?",
+            box.StandardButton.Save | box.StandardButton.Discard | box.StandardButton.Cancel,
+            box.StandardButton.Save)
+        return {box.StandardButton.Save: "save",
+                box.StandardButton.Discard: "discard"}.get(answer, "cancel")
+
+    def closeEvent(self, event):
+        if self._is_dirty():
+            choice = self._ask_unsaved()
+            if choice == "cancel" or (choice == "save" and not self.save_session()):
+                event.ignore()
+                return
+        event.accept()
 
     # ---- helpers ------------------------------------------------------------------------------
 
