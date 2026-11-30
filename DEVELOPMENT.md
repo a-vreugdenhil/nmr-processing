@@ -25,12 +25,13 @@ fluent in git**, so git instructions must be explicit, step by step.
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
 | 2D processing engine (`processing2d.py`): COSY (QF) and echo-antiecho HSQC, F2 auto-phase, fast LP | Done, validated against TopSpin (section 6) |
-| 2D GUI (separate window, contours) | **Not started** (next) |
+| 2D window (`gui/window2d.py`): contours, levels, per-dimension processing, phase, 1D traces, referencing, cursor readout | Done (first version) |
+| 2D session files, cross-peak picking/export, 2D user guide | Not started |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 320 tests, about 1.5 minutes. Run `pytest -ra`.
+Test suite: about 340 tests, about 2 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -58,6 +59,8 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `gui/session.py` | `Settings`, `Region`, `Session`, `COMMON_REFERENCES`, `snapshot()` for unsaved-change tracking |
 | `gui/sessionfile.py` | `save_session`, `read_session_file`, `resolve_data_path`, `apply_session_data`, `SessionFileError` |
 | `gui/widgets.py` | `SliderSpin` |
+| `gui/session2d.py` | `Session2D` (load with defaults + auto-phase, cached `spectrum()`, referencing, `nearest_peak`, `projection`, `partner_1d_folders`, `trace_1d`, `default_lowest_level`), `reduce_for_display`, `skyline`, `SIZE_CHOICES`, `LEVEL_FACTOR` |
+| `gui/window2d.py` | `Window2D` (separate top-level window per 2D data set) |
 
 Run: `python -m nmrproc [folder-or-session]`.
 
@@ -109,6 +112,29 @@ starts; integral edges are draggable; peak picking has a pixel tolerance.
   hides curves and values. `integral_snr` is used only by "Suggest ranges"
   (changing it does not replace existing ranges).
 - J in Hz = delta ppm x BF1 (the ppm axis is built from BF1).
+
+2D window behaviour:
+- `MainWindow.load_path`, `open_dialog` and drag-and-drop send 2D folders (`io.dimensions`)
+  to `open_2d`, which opens a new `Window2D` (kept in `_windows_2d`, removed when closed). The
+  folder is chosen *before* the unsaved-work question, which is only asked for 1D data, so
+  opening a 2D set never disturbs 1D work.
+- Layout as TopSpin: F2 decreasing to the right, F1 axis on the right with ppm **increasing
+  downwards** (diagonal bottom-left to top-right), F2 trace above, F1 trace on the left
+  (sideways). Traces default to a 1D experiment of the same nucleus in the same sample folder
+  (`partner_1d_folders`: numbered sibling folders), else the skyline projection; also None or
+  any chosen 1D folder. 1D traces are auto-phased (mixed-sign if JMOD/DEPT) with baseline
+  correction and get the 2D referencing of their dimension.
+- Contours are drawn only for the visible region, reduced to <= 700 points per axis by
+  keeping the largest-magnitude point of each block (`reduce_for_display`), and redrawn on
+  zoom/pan (0 ms timer, since zoom sets x then y). Full HSQC redraw about 0.1 s.
+- Levels: lowest level in % of the tallest point, 12 levels a factor 1.4 apart; Lower/Higher
+  buttons step by 1.4. Default lowest level: 99th percentile of the column with the tallest
+  point (just above its t1-noise streak), at least 6x noise, clipped to 1-20%.
+- Processing changes are collected for 150 ms then reprocessed once (`_reprocess_timer`).
+  Phase controls (F2 and F1, PHC0/PHC1 at the left/top edge) appear only for phase-sensitive
+  data; "Auto phase F2" uses `auto_phase_f2`. Symmetrize appears only for homonuclear data.
+- Referencing: click mode picks the strongest point within 6 points of the click, a dialog
+  asks for the true F2 and F1 shifts; the view moves with the axes.
 
 ## 5. Test data (`testdata/`, all anonymized)
 
@@ -272,11 +298,11 @@ are untested until credentials exist; do a trial build first.
 
 1. ~~1D feature adjustments, round 1~~ (done: pivot line, slider sensitivity,
    height fit, integral show/hide and boxes, J tool, integral threshold).
-2. 2D: ~~engine for COSY and edited HSQC~~ (done, section 6). Next: separate 2D window
-   (contours with level controls, positive/negative colours, 1D projections or the 1D
-   spectra from the same folder along the axes, cursor readout, referencing), interactive 2D
-   phasing, cross-peak picking/export, 2D session files. Linear prediction should be a
-   visible option, default on. Get a NOESY or ROESY data set to validate States/States-TPPI.
+2. 2D: ~~engine for COSY and edited HSQC~~ and ~~first 2D window~~ (done). Next, after
+   the maintainer tries the window: 2D session files (settings, levels, reference, traces),
+   cross-peak picking and export, slice (row/column) display for phasing, pivoted 2D phasing,
+   F1 auto-phase, a short 2D section in the user guide. Get a NOESY or ROESY data set to
+   validate States/States-TPPI. DOSY is separate (diffusion fitting, not 2D FT).
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
    NOESY occasionally (phase-sensitive homonuclear, States/States-TPPI, so they
    follow from a generic F1-encoding layer); DOSY occasionally (pseudo-2D: needs
