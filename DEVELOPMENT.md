@@ -26,12 +26,13 @@ fluent in git**, so git instructions must be explicit, step by step.
 | Test data anonymizer | Done |
 | 2D processing engine (`processing2d.py`): COSY (QF) and echo-antiecho HSQC, F2 auto-phase, fast LP | Done, validated against TopSpin (section 6) |
 | 2D window (`gui/window2d.py`): contours, levels, per-dimension processing, phase, 1D traces, referencing, cursor readout | Done (first version) |
-| 2D session files, cross-peak picking/export, 2D user guide | Not started |
+| 2D session files and cross-peak picking/export | Done |
+| 2D user guide | Not started |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 340 tests, about 2 minutes. Run `pytest -ra`.
+Test suite: about 365 tests, about 2.5 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -44,6 +45,7 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 |---|---|
 | `data.py` | `FID`, `Spectrum`; 2D: `Axis`, `FID2D`, `Spectrum2D` dataclasses |
 | `io.py` | `load_bruker`, `load_fid_1d`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation); 2D: `dimensions` (1 or 2), `load_fid_2d`, `read_proc_params_2d`, `load_processed_2d` |
+| `peaks2d.py` | `Peak2D`, `pick_peaks_2d` (local maxima above a threshold, `maximum_filter` neighbourhood, parabolic refinement, optional region and diagonal skipping), `peak_near`, `neighbourhood` |
 | `processing2d.py` | `DimSettings`, `Settings2D`, `default_settings`, `settings_from_topspin`, `encoding_from_parameters`, `linear_predict` (vectorized), `combine_f1`, `symmetrize`, `process_f2`, `process_f1`, `process_2d`, `auto_phase_f2` |
 | `processing.py` | apodization (`exponential`, `gaussian`, `sine`/`qsine`, `none`; `WINDOWS`), `zero_fill`, `fourier_transform`, `phase_correct`, `ppm_axis`, `process_1d(...)`, `set_reference`, `estimate_noise` |
 | `phasing.py` | `auto_phase` (ACME entropy minimization), `auto_phase_mixed` (minimum absolute real intensity, sign-independent), `is_mixed_sign_experiment` |
@@ -51,7 +53,7 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `peaks.py` | `Peak`, `pick_peaks` (prominence + SNR, parabolic interpolation; `negative=True` also finds downward peaks) |
 | `integration.py` | `Integral`, `integrate`, `normalize_integrals`, `find_integral_regions`, `integral_trace` |
 | `coupling.py` | `Coupling`, `Multiplet`, `nearest_line`, `multiplet_lines`, `analyse_multiplet` (d/t/q/quint/sext/sept and dd), `hz_per_point` |
-| `export.py` | `peaks_to_csv`, `integrals_to_csv`, `couplings_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`) |
+| `export.py` | `peaks_to_csv`, `integrals_to_csv`, `couplings_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`), `cross_peaks_to_csv` (`number,f2_<nuc>_ppm,f1_<nuc>_ppm,intensity,percent_of_tallest`) |
 | `anonymize.py` | strips names from TopSpin headers and audit trails (test data only) |
 | `gui/app.py` | `main`; accepts a data folder or a `.nmrproc` file as argument; macOS Finder file-open events; `--self-test FOLDER` (used by the release workflow) |
 | `gui/support.py` | version details, GitHub links, error log (`nmrproc.log` in the per-user app data folder), crash dialog |
@@ -61,6 +63,7 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `gui/widgets.py` | `SliderSpin` |
 | `gui/session2d.py` | `Session2D` (load with defaults + auto-phase, cached `spectrum()`, referencing, `nearest_peak`, `projection`, `partner_1d_folders`, `trace_1d`, `default_lowest_level`), `reduce_for_display`, `skyline`, `SIZE_CHOICES`, `LEVEL_FACTOR` |
 | `gui/window2d.py` | `Window2D` (separate top-level window per 2D data set) |
+| `gui/sessionfile2d.py` | `save_session_2d`, `apply_session_2d` (checks everything before changing anything, returns display settings), `checked_display`, `resolve_trace` |
 
 Run: `python -m nmrproc [folder-or-session]`.
 
@@ -93,7 +96,8 @@ Bruker/TopSpin conventions (all validated against TopSpin output):
 - In mixed-sign mode peak labels and reference picking include negative peaks (labels drawn
   underneath; extra headroom below in height fit).
 
-Session files (`.nmrproc`, JSON, `version: 1`): settings, reference value,
+Session files (`.nmrproc`, JSON; 1D files `version: 1`, 2D files `version: 2` with
+`dimensions: 2`, so the 1D-only beta refuses 2D files with its "newer version" message): settings, reference value,
 regions, couplings (optional key; older files without it still open), view limits,
 `data_path` (absolute) and `data_path_relative`.
 Validated before applying; written atomically. Relative path must not be
@@ -135,6 +139,18 @@ starts; integral edges are draggable; peak picking has a pixel tolerance.
   data; "Auto phase F2" uses `auto_phase_f2`. Symmetrize appears only for homonuclear data.
 - Referencing: click mode picks the strongest point within 6 points of the click, a dialog
   asks for the true F2 and F1 shifts; the view moves with the axes.
+- Cross peaks: "Pick peaks in view" picks all local maxima above the lowest contour level in
+  the visible region (negative ones too if negative contours are shown), replacing peaks
+  already picked there. Neighbourhood: 20 Hz in F2; in F1 max(20 Hz, 2 x acquired resolution
+  after LP). Homonuclear: diagonal peaks (within 20 Hz of F1 = F2) skipped unless "Include
+  diagonal peaks" is ticked. "Add peak: click" stays on for several clicks (nearest maximum,
+  never duplicated). Peaks are stored unreferenced and shown with the current referencing,
+  sorted by F2 then F1 (high to low); numbered markers, selected rows in orange.
+- 2D sessions (File > Save session, Ctrl+S): settings, referencing, skip-diagonal choice and
+  peaks decide "unsaved work" (title `*`, question on close); contour levels, axis spectra
+  and view are saved too but do not count as unsaved work. Opening a `.nmrproc` from the 1D
+  window (menu, drag-and-drop, command line, Finder) sends 2D files to a new 2D window without
+  touching the 1D work.
 
 ## 5. Test data (`testdata/`, all anonymized)
 
@@ -299,8 +315,8 @@ are untested until credentials exist; do a trial build first.
 1. ~~1D feature adjustments, round 1~~ (done: pivot line, slider sensitivity,
    height fit, integral show/hide and boxes, J tool, integral threshold).
 2. 2D: ~~engine for COSY and edited HSQC~~ and ~~first 2D window~~ (done). Next, after
-   the maintainer tries the window: 2D session files (settings, levels, reference, traces),
-   cross-peak picking and export, slice (row/column) display for phasing, pivoted 2D phasing,
+   the maintainer tries the window: ~~2D session files~~, ~~cross-peak picking and export~~
+   (done), slice (row/column) display for phasing, pivoted 2D phasing,
    F1 auto-phase, a short 2D section in the user guide. Get a NOESY or ROESY data set to
    validate States/States-TPPI. DOSY is separate (diffusion fitting, not 2D FT).
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and

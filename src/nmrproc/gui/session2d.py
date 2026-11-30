@@ -5,13 +5,14 @@ reprocesses when the settings have changed.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
 
 from nmrproc.data import FID2D, Spectrum, Spectrum2D
 from nmrproc.io import dimensions, load_fid_2d
+from nmrproc.peaks2d import Peak2D, peak_near, pick_peaks_2d
 from nmrproc.processing2d import Settings2D, auto_phase_f2, default_settings, process_2d
 
 SIZE_CHOICES = (256, 512, 1024, 2048, 4096, 8192)
@@ -70,6 +71,8 @@ class Session2D:
         self._cache_key = None
         self._cached: Spectrum2D | None = None
         self._traces: dict[str, Spectrum] = {}
+        self.peaks: list[Peak2D] = []  # picked cross peaks, unreferenced positions
+        self.skip_diagonal = True  # homonuclear spectra: leave diagonal peaks out of picking
 
     @property
     def loaded(self) -> bool:
@@ -87,6 +90,8 @@ class Session2D:
         self.data_path = Path(path).resolve()
         self.reference_f1 = self.reference_f2 = 0.0
         self._cache_key, self._cached, self._traces = None, None, {}
+        self.peaks = []
+        self.skip_diagonal = True
         return fid
 
     # ---- processing ----------------------------------------------------------------------
@@ -145,6 +150,83 @@ class Session2D:
 
     def clear_reference(self) -> None:
         self.reference_f1 = self.reference_f2 = 0.0
+
+    # ---- cross peaks ---------------------------------------------------------------------
+
+    def f1_resolution_hz(self) -> float:
+        """F1 digital resolution of the acquired (and linearly predicted) data, in Hz."""
+        rows = self.fid.data.shape[0]
+        increments = rows if self.fid.encoding == "qf" else rows // 2
+        if self.settings.linear_prediction:
+            increments *= self.settings.lp_factor
+        return self.fid.f1.sw_hz / max(increments, 1)
+
+    def displayed_peaks(self) -> list[Peak2D]:
+        """The picked peaks with the current referencing applied, high to low F2 shift."""
+        shown = [Peak2D(p.ppm_f2 + self.reference_f2, p.ppm_f1 + self.reference_f1, p.height)
+                 for p in self.peaks]
+        return shown
+
+    def _sort_peaks(self) -> None:
+        self.peaks.sort(key=lambda p: (-p.ppm_f2, -p.ppm_f1))
+
+    def pick_peaks(self, threshold: float, negative: bool = True, region=None) -> int:
+        """Pick cross peaks above ``threshold`` (absolute intensity), replacing any already
+        picked inside ``region`` ((f2_low, f2_high, f1_low, f1_high) in displayed ppm, or the
+        whole spectrum). Returns the number of peaks found."""
+        spec = self._unreferenced()
+        if region is not None:
+            f2_lo, f2_hi, f1_lo, f1_hi = region
+            region = (f2_lo - self.reference_f2, f2_hi - self.reference_f2,
+                      f1_lo - self.reference_f1, f1_hi - self.reference_f1)
+        found = pick_peaks_2d(spec, threshold, negative=negative, region=region,
+                              f1_resolution_hz=self.f1_resolution_hz(),
+                              skip_diagonal=self.skip_diagonal and self.fid.homonuclear)
+        if region is None:
+            self.peaks = []
+        else:
+            f2_lo, f2_hi, f1_lo, f1_hi = region
+            self.peaks = [p for p in self.peaks
+                          if not (min(f2_lo, f2_hi) <= p.ppm_f2 <= max(f2_lo, f2_hi)
+                                  and min(f1_lo, f1_hi) <= p.ppm_f1 <= max(f1_lo, f1_hi))]
+        self.peaks.extend(found)
+        self._sort_peaks()
+        return len(found)
+
+    def add_peak_near(self, ppm_f2: float, ppm_f1: float) -> Peak2D:
+        """Add the peak nearest a clicked (displayed) position; returns it (displayed ppm)."""
+        peak = peak_near(self._unreferenced(), ppm_f2 - self.reference_f2,
+                         ppm_f1 - self.reference_f1)
+        self.peaks = [p for p in self.peaks if (p.ppm_f2, p.ppm_f1) != (peak.ppm_f2,
+                                                                         peak.ppm_f1)]
+        self.peaks.append(peak)
+        self._sort_peaks()
+        return Peak2D(peak.ppm_f2 + self.reference_f2, peak.ppm_f1 + self.reference_f1,
+                      peak.height)
+
+    def remove_peaks(self, indices) -> None:
+        drop = set(indices)
+        self.peaks = [p for n, p in enumerate(self.peaks) if n not in drop]
+
+    def clear_peaks(self) -> None:
+        self.peaks = []
+
+    # ---- saving ----------------------------------------------------------------------------
+
+    def snapshot(self) -> dict:
+        """What a saved 2D session records about the processing (plain Python values).
+
+        Two snapshots are equal exactly when settings, referencing and peaks are the same, which
+        is how the window knows whether there is unsaved work.
+        """
+        return {
+            "settings": asdict(self.settings),
+            "reference_f2": float(self.reference_f2),
+            "reference_f1": float(self.reference_f1),
+            "skip_diagonal": bool(self.skip_diagonal),
+            "peaks": [{"ppm_f2": float(p.ppm_f2), "ppm_f1": float(p.ppm_f1),
+                       "height": float(p.height)} for p in self.peaks],
+        }
 
     # ---- traces along the axes -----------------------------------------------------------
 

@@ -20,6 +20,7 @@ from nmrproc.gui.sessionfile import (
     read_session_file,
     resolve_data_path,
     save_session,
+    session_dimensions,
 )
 from nmrproc.gui.widgets import SliderSpin
 from nmrproc.integration import integral_curve
@@ -604,6 +605,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._is_2d(dropped):
             self.open_2d(dropped)
             return
+        if dropped.lower().endswith(EXTENSION) and self._is_2d_session(dropped):
+            self.open_session(dropped)
+            return
         if not self._confirm_discard():
             return
         if dropped.lower().endswith(EXTENSION):
@@ -1069,19 +1073,50 @@ class MainWindow(QtWidgets.QMainWindow):
         return True
 
     def open_session_dialog(self):
-        if not self._confirm_discard():
-            return
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
             self, "Open session", self._save_dir, f"nmrproc sessions (*{EXTENSION})")
-        if path:
+        if not path:
+            return
+        if self._is_2d_session(path):
+            self.open_session(path)  # opens a 2D window: the 1D work is untouched
+        elif self._confirm_discard():
             self.open_session(path)
+
+    @staticmethod
+    def _is_2d_session(path) -> bool:
+        try:
+            return session_dimensions(read_session_file(path)) == 2
+        except SessionFileError:
+            return False
+
+    def open_session_2d(self, path, data) -> bool:
+        """Open a 2D session file in a new 2D window."""
+        data_path = resolve_data_path(data, path) or self._ask_locate_data(data.get("data_path"))
+        if data_path is None:
+            return False
+        from nmrproc.gui.window2d import Window2D
+
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.CursorShape.WaitCursor)
+        try:
+            window = Window2D(data_path, session_data=data, session_path=path)
+        except Exception as exc:  # noqa: BLE001 - any problem is shown to the user
+            QtWidgets.QApplication.restoreOverrideCursor()
+            QtWidgets.QMessageBox.critical(self, "Could not open session", f"{path}\n\n{exc}")
+            return False
+        QtWidgets.QApplication.restoreOverrideCursor()
+        self._windows_2d.append(window)
+        window.destroyed.connect(lambda _obj=None, w=window: self._forget_2d(w))
+        self._save_dir = str(Path(path).parent)
+        window.show()
+        window.raise_()
+        return True
 
     def _ask_locate_data(self, missing) -> str | None:
         """The session's data folder was not found: let the user point to it."""
         QtWidgets.QMessageBox.information(
             self, "Data folder not found",
             f"The data folder this session used could not be found:\n{missing}\n\n"
-            "Please choose the experiment folder (the one containing 'fid' and 'acqus').")
+            "Please choose the experiment folder (the one containing 'acqus' and 'fid' or 'ser').")
         path = QtWidgets.QFileDialog.getExistingDirectory(
             self, "Locate the experiment folder", self._last_dir)
         return path or None
@@ -1098,6 +1133,8 @@ class MainWindow(QtWidgets.QMainWindow):
         except SessionFileError as exc:
             QtWidgets.QMessageBox.critical(self, "Could not open session", f"{path}\n\n{exc}")
             return False
+        if session_dimensions(data) == 2:
+            return self.open_session_2d(path, data)
         data_path = resolve_data_path(data, path) or self._ask_locate_data(data.get("data_path"))
         if data_path is None:
             return False

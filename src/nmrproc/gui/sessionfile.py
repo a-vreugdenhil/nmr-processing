@@ -17,7 +17,9 @@ from nmrproc.gui.session import ZERO_FILL_CHOICES, Region, Session, Settings
 from nmrproc.processing import WINDOWS
 
 FORMAT = "nmrproc-session"
-VERSION = 1
+VERSION = 1  # 1D sessions
+VERSION_2D = 2  # 2D sessions (older programs then say the file needs a newer version)
+NEWEST_VERSION = VERSION_2D
 EXTENSION = ".nmrproc"
 
 
@@ -75,10 +77,15 @@ def read_session_file(path) -> dict:
     version = data.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < 1:
         raise SessionFileError("This session file has no valid version number.")
-    if version > VERSION:
+    if version > NEWEST_VERSION:
         raise SessionFileError(f"This session was saved by a newer version of nmrproc (session "
                                f"format {version}). Please update the program to open it.")
     return data
+
+
+def session_dimensions(data: dict) -> int:
+    """1 for a 1D session, 2 for a 2D session (files without the key are 1D)."""
+    return 2 if data.get("dimensions") == 2 else 1
 
 
 def resolve_data_path(data: dict, session_path) -> Path | None:
