@@ -111,8 +111,8 @@ def test_a_name_given_with_also_is_replaced_and_still_searched_for_on_later_runs
 def test_vendor_addresses_are_harmless_but_personal_ones_are_not(tmp_path):
     au = tmp_path / "au"
     au.mkdir()
-    (au / "prog").write_text("contact nmr-software-support@bruker.de or ann.author@bruker.com\n",
-                             encoding="utf-8")
+    (au / "prog").write_text("contact nmr-software-support@bruker.de, ann.author@bruker.com "
+                             "or a.b@bruker-biospin.com\n", encoding="utf-8")
     assert anonymize([tmp_path]).clean
     (au / "prog").write_text("contact someone@notbruker.com\n", encoding="utf-8")
     assert not anonymize([tmp_path]).clean
