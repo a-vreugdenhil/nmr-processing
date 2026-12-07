@@ -1,0 +1,16 @@
+##TITLE= Parameter file, TopSpin 4.4.0
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##NPOINTS= 1	$$ modification sequence number
+##ORIGIN= Bruker BioSpin GmbH & Co. KG
+##OWNER= nmr
+$$ 2026-08-06 14:19:08.628 -0400  nmr@instrument
+$$ C:/Bruker/TopSpin4.4.0/prog/curdir/changer/inmrchanger/May22-2026-1449-Keske/31/31.428/data/nmr/sample/10/pdata/1/outd
+$$ process C:\Bruker\TopSpin4.4.0\prog\mod\xwish3.exe
+##$CURPLOT= <>
+##$CURPRIN= <$>
+##$DFORMAT= <normdp>
+##$LAYOUT= <+/1D_BB.xwp>
+##$LFORMAT= <normlp>
+##$PFORMAT= <normpl>
+##END=

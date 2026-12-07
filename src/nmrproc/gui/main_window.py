@@ -34,6 +34,15 @@ WINDOW_CHOICES = (  # (menu text, session name)
     ("Sine bell", "sine"),
     ("Squared sine bell", "qsine"),
 )
+BASELINE_METHOD_CHOICES = (  # (menu text, session name)
+    ("Smooth curve", "smooth"),
+    ("Polynomial", "polynomial"),
+)
+FLEXIBILITY_CHOICES_TEXT = (
+    ("Stiff", "stiff"),
+    ("Normal", "normal"),
+    ("Flexible", "flexible"),
+)
 WINDOW_HELP = {
     "none": "No weighting: maximum resolution but the most noise and truncation ripples.",
     "exponential": "Smooths noise at the cost of wider peaks. The usual choice, especially for "
@@ -333,11 +342,29 @@ class MainWindow(QtWidgets.QMainWindow):
         form = QtWidgets.QFormLayout(base_box)
         self.baseline_check = QtWidgets.QCheckBox("Correct baseline")
         self.baseline_check.toggled.connect(self._on_baseline)
+        self.baseline_method_combo = QtWidgets.QComboBox()
+        for text, name in BASELINE_METHOD_CHOICES:
+            self.baseline_method_combo.addItem(text, name)
+        self.baseline_method_combo.setToolTip(
+            "Smooth curve: follows rolling baselines and broad background humps (e.g. 19F).\n"
+            "Polynomial: one polynomial across the whole spectrum.")
+        self.baseline_method_combo.currentIndexChanged.connect(self._on_baseline_method)
+        self.flexibility_combo = QtWidgets.QComboBox()
+        for text, name in FLEXIBILITY_CHOICES_TEXT:
+            self.flexibility_combo.addItem(text, name)
+        self.flexibility_combo.setToolTip(
+            "How closely the smooth curve follows the baseline. Use Flexible for sharp bends\n"
+            "in the baseline, Stiff if it starts to follow broad peaks.")
+        self.flexibility_combo.currentIndexChanged.connect(self._on_baseline_flexibility)
         self.order_spin = QtWidgets.QSpinBox()
         self.order_spin.setRange(1, 12)
         self.order_spin.valueChanged.connect(self._on_baseline_order)
+        self.flexibility_label = QtWidgets.QLabel("Flexibility")
+        self.order_label = QtWidgets.QLabel("Polynomial order")
         form.addRow(self.baseline_check)
-        form.addRow("Polynomial order", self.order_spin)
+        form.addRow("Method", self.baseline_method_combo)
+        form.addRow(self.flexibility_label, self.flexibility_combo)
+        form.addRow(self.order_label, self.order_spin)
         col.addWidget(base_box)
 
         view_box = QtWidgets.QGroupBox("View")
@@ -1412,6 +1439,24 @@ class MainWindow(QtWidgets.QMainWindow):
         self.session.settings.baseline = checked
         self.refresh()
 
+    def _on_baseline_method(self, _index):
+        self.session.settings.baseline_method = self.baseline_method_combo.currentData()
+        self._show_baseline_options()
+        if self.session.settings.baseline:
+            self.refresh()
+
+    def _on_baseline_flexibility(self, _index):
+        self.session.settings.baseline_flexibility = self.flexibility_combo.currentData()
+        if self.session.settings.baseline:
+            self.refresh()
+
+    def _show_baseline_options(self):
+        smooth = self.session.settings.baseline_method == "smooth"
+        for widget in (self.flexibility_label, self.flexibility_combo):
+            widget.setVisible(smooth)
+        for widget in (self.order_label, self.order_spin):
+            widget.setVisible(not smooth)
+
     def _on_baseline_order(self, value):
         self.session.settings.baseline_order = value
         if self.session.settings.baseline:
@@ -1449,7 +1494,8 @@ class MainWindow(QtWidgets.QMainWindow):
                        self.zf_combo, self.p0_slider, self.p1_slider, self.auto_phase_button,
                        self.flip_phase_button, self.mixed_sign_check,
                        self.reset_phase_button, self.pivot_check, self.baseline_check,
-                       self.order_spin, self.autofit_check, self.reset_view_button,
+                       self.order_spin, self.baseline_method_combo, self.flexibility_combo,
+                       self.autofit_check, self.reset_view_button,
                        self.reference_button, self.clear_reference_button, self.peaks_check,
                        self.snr_spin, self.integrate_button, self.suggest_button,
                        self.clear_ranges_button, self.integral_table, self.ref_value_spin,
@@ -1469,7 +1515,7 @@ class MainWindow(QtWidgets.QMainWindow):
         widgets = (self.window_combo, self.lb_spin, self.gb_spin, self.ssb_spin, self.zf_combo,
                    self.order_spin, self.snr_spin, self.baseline_check, self.peaks_check,
                    self.integrals_check, self.integral_snr_spin, self.couplings_check,
-                   self.mixed_sign_check)
+                   self.mixed_sign_check, self.baseline_method_combo, self.flexibility_combo)
         for w in widgets:
             w.blockSignals(True)
         self.window_combo.setCurrentIndex(self.window_combo.findData(s.window))
@@ -1483,6 +1529,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ssb_spin.setValue(s.ssb)
         self.zf_combo.setCurrentIndex(ZERO_FILL_CHOICES.index(s.zero_fill))
         self.order_spin.setValue(s.baseline_order)
+        self.baseline_method_combo.setCurrentIndex(
+            self.baseline_method_combo.findData(s.baseline_method))
+        self.flexibility_combo.setCurrentIndex(self.flexibility_combo.findData(s.baseline_flexibility))
+        self._show_baseline_options()
         self.snr_spin.setValue(s.peak_snr)
         self.baseline_check.setChecked(s.baseline)
         self.peaks_check.setChecked(s.show_peaks)

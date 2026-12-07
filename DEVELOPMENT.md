@@ -22,6 +22,7 @@ fluent in git**, so git instructions must be explicit, step by step.
 | GUI (PySide6 + matplotlib): Process and Analyze tabs, sessions, exports | Done |
 | 1D adjustments round 1 (pivot line, slider feel, height fit, integral display, J tool) | Done |
 | Mixed-sign auto-phase (JMOD/APT, DEPT), negative peak labels, Flip 180° | Done |
+| Smooth-curve baseline (default), auto-phase checked against peak groups (19F backgrounds) | Done (beta 2) |
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
 | 2D processing | **Not implemented**; recipes proven in scratch (section 6) |
@@ -44,7 +45,7 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `io.py` | `load_bruker`, `load_fid_1d`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation) |
 | `processing.py` | apodization (`exponential`, `gaussian`, `sine`/`qsine`, `none`; `WINDOWS`), `zero_fill`, `fourier_transform`, `phase_correct`, `ppm_axis`, `process_1d(...)`, `set_reference`, `estimate_noise` |
 | `phasing.py` | `auto_phase` (ACME entropy minimization), `auto_phase_mixed` (minimum absolute real intensity, sign-independent), `is_mixed_sign_experiment` |
-| `baseline.py` | `find_baseline_points`, `fit_baseline` (Chebyshev), `correct_baseline`, `baseline_noise` |
+| `baseline.py` | `find_baseline_points`, `fit_baseline` (Chebyshev), `smooth_baseline` (Whittaker), `correct_baseline(method=...)`, `baseline_noise`, `METHODS`, `FLEXIBILITY_CHOICES` |
 | `peaks.py` | `Peak`, `pick_peaks` (prominence + SNR, parabolic interpolation; `negative=True` also finds downward peaks) |
 | `integration.py` | `Integral`, `integrate`, `normalize_integrals`, `find_integral_regions`, `integral_trace` |
 | `coupling.py` | `Coupling`, `Multiplet`, `nearest_line`, `multiplet_lines`, `analyse_multiplet` (d/t/q/quint/sext/sept and dd), `hz_per_point` |
@@ -87,6 +88,21 @@ Bruker/TopSpin conventions (all validated against TopSpin output):
   the stored PHC0/PHC1 by ~10 deg at the carbonyls; per-peak phases suggest ours may be closer.
 - In mixed-sign mode peak labels and reference picking include negative peaks (labels drawn
   underneath; extra headroom below in height fit).
+- The program's auto-phase is `phasing.auto_phase_checked`: ACME (or the mixed-sign method),
+  then a check against the phases of the individual groups of sharp peaks (phase of each
+  group's area after removing the broad background with a running median of the complex
+  spectrum and a local linear baseline; groups closer than n/400 merged). Only if >= 3 groups
+  agree with each other (>= 0.95) and >= 0.10 better than with the first result is the group
+  fit used. All earlier test spectra are unchanged; it rescues the 19F PFOA/TFE set (large
+  probe background, p1 about -450 deg, where ACME was up to ~50 deg off at the peaks).
+- Baseline: `Settings.baseline_method` "smooth" (program default) or "polynomial";
+  `baseline_flexibility` stiff/normal/flexible = shortest followed feature 10/3/1% of the
+  spectrum (Whittaker second-difference penalty, lambda = (f n / 2 pi)^4, fitted to the
+  detected baseline points with 3-sigma clipping). `correct_baseline()` itself still defaults
+  to "polynomial". Session files without `baseline_method` (saved by beta 1) reopen with
+  "polynomial" so they give exactly what was saved. On the earlier test spectra the smooth
+  curve changes integrals by < 0.5% of the largest; on the 19F set it gives the PFOA ratios
+  3 : 2.01 : 7.82 : 1.99 (expected 3 : 2 : 8 : 2) where the polynomial gave nonsense.
 
 Session files (`.nmrproc`, JSON, `version: 1`): settings, reference value,
 regions, couplings (optional key; older files without it still open), view limits,
@@ -118,6 +134,7 @@ starts; integral edges are draggable; peak picking has a pixel tolerance.
 | `glycan-1d-2d/11` | COSY (cosygpppqf, magnitude), raw shape (128, 954) |
 | `glycan-1d-2d/13` | edited HSQC (hsqcedetgpsp.3, echo-antiecho), raw (256, 946), SI 1024 x 2048 |
 | `glycan-1d-2d/14` | 13C JMOD |
+| `PFOA-TFE-F-19-80ppm/10` | 19F (zg, 90.9 kHz SW, 4096 scans): PFOA plus a huge TFE CF3 peak at -76.4 ppm and a large probe background (hump near -170 ppm, rolling baseline). TopSpin's stored phase is not correct; good phase about -18.9 / -453.2 deg |
 | `glycan-1d-2d/glycan-1d-2d.nmrproc` | example session (`data_path` null, relative `10`) |
 
 Each has TopSpin's own `pdata/1` result, used as ground truth.
@@ -127,7 +144,8 @@ Each has TopSpin's own `pdata/1` result, used as ground truth.
 before commit. It replaces user/host/sample/group names in headers and audit
 trails. Numeric files are never edited. Audit-trail MD5 hashes cannot be
 recomputed, so TopSpin's integrity check will flag anonymized copies.
-Vendor (bruker.com/.de) addresses are allowed. Never commit a session file
+Vendor (bruker.com, bruker.de, bruker-biospin.com) addresses are allowed (they appear in
+TopSpin's own AU program sources). Never commit a session file
 with an absolute local path.
 
 ## 6. 2D findings (scratch only; implement from these)
@@ -261,4 +279,19 @@ are untested until credentials exist; do a trial build first.
 4. Portable session option.
 5. ~~Packaging~~ (done). Run the beta; collect feedback via GitHub issues. Get an
    Apple Developer ID (university account or fee waiver) and add the secrets.
-6. Short user guide for students.
+6. ~~Short user guide for students.~~ (done)
+7. **Beta 2 round (on `release/0.1`), from the maintainer's own testing (Dec 2026) and the
+   release-0.1 list agreed 30 Nov - 2 Dec:**
+   - ~~19F rolling baseline gave negative, variable integrals~~ (done: smooth baseline and
+     checked auto-phase).
+   - PDF (and probably SVG/EPS/TIFF) save fails in the installed app: "No module named
+     matplotlib.backends.backend_pdf" (PyInstaller only bundles the qtagg backend). Add the
+     writer backends as hidden imports and make `--self-test` write PDF and TIFF.
+   - File > Export image... (TIFF/PNG/PDF/SVG; 150/300/600 dpi or custom; size in cm or
+     inches; TIFF with LZW). Same in the 2D window later (main).
+   - Referencing from TopSpin on load (SR/OFFSET); more standard references (19F: CFCl3 0,
+     C6F6 -164.9, TFA -76.55, PhCF3 -63.72; 29Si: TMS 0); per-nucleus processing defaults
+     (TopSpin's LB/WDW when present, else ~1-2 Hz for 13C, 29Si, 31P); INEPT (`inept*`) as
+     mixed-sign.
+   - Test on real 13C{1H}, DEPT-135, 19F{1H} and 29Si data (to be collected, anonymized).
+   - Wishlist after beta 2: multiple 1D windows; Nanalysis benchtop JCAMP-DX FIDs.

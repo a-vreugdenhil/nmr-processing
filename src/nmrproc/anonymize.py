@@ -33,7 +33,8 @@ WINDOWS_USER = re.compile(rb"[A-Za-z]:[/\\]+Users[/\\]+([^/\\\r\n\"']+)", re.IGN
 EMAIL = re.compile(rb"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 SESSION_PATH = re.compile(rb'("data_path"\s*:\s*)"(?:[^"\\]|\\.)*"')
 MIN_TOKEN_LENGTH = 3
-VENDOR_DOMAINS = (b"bruker.com", b"bruker.de")  # Bruker's own contacts are in its shipped programs
+# Bruker's own contacts appear in the programs it ships with TopSpin (e.g. au/src files).
+VENDOR_DOMAINS = (b"bruker.com", b"bruker.de", b"bruker-biospin.com")
 EXTRA_PLACEHOLDER = b"anonymous"
 
 

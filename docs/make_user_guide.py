@@ -28,7 +28,8 @@ SHOT_SIZE = (1300, 780)  # window size for the screenshot, in pixels
 UI_LABELS = [
     "Open experiment folder", "Open &session", "Auto phase", "Reset", "Zero order",
     "Flip 180°", "Mixed-sign peaks (JMOD, APT, DEPT)",
-    "First order", "Click spectrum to set pivot", "Correct baseline",
+    "First order", "Click spectrum to set pivot", "Correct baseline", "Smooth curve",
+    "Polynomial", "Flexibility", "Flexible", "Stiff",
     "Set reference: click a peak", "Show peak labels", "Signal-to-noise threshold",
     "Export &peak list (CSV)", "Draw integrals: drag across a peak", "Suggest ranges",
     "Set selected to this value", "Show integrals", "Measure J: click two lines",
@@ -50,7 +51,10 @@ SECTIONS = [
      "<b>First order</b> to correct peaks far away from it (a dotted red line shows the pivot "
      "while you phase). To pivot on a different peak, tick <b>Click spectrum to set pivot</b> and "
      "click that peak; <b>Reset</b> sets both phases back to zero. If the baseline still rolls, "
-     "tick <b>Correct baseline</b>. For JMOD (APT) and DEPT spectra, where some peaks should "
+     "tick <b>Correct baseline</b>: the <b>Smooth curve</b> method follows rolling baselines and "
+     "broad background humps (common in <sup>19</sup>F spectra); choose <b>Flexible</b> for "
+     "sharp bends or <b>Stiff</b> if it starts to follow broad peaks (<b>Polynomial</b> is the "
+     "older method). For JMOD (APT) and DEPT spectra, where some peaks should "
      "point down, <b>Mixed-sign peaks (JMOD, APT, DEPT)</b> is ticked automatically so Auto phase "
      "allows negative peaks; it makes the strongest peaks mostly positive (for JMOD, CH and "
      "CH<sub>3</sub> up). <b>Flip 180°</b> turns the spectrum upside down if you want the "
