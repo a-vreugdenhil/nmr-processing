@@ -1,0 +1,102 @@
+# Wed Dec  2 22:07:29 2026
+#$$PROBEIDENTIFIER=Z163739_0983
+#$$PROBENAME=PI HR-BBO400S1-BBF/H/D-5.0-Z SP
+#$$MAGNETID=BZH1754070I05
+#$$CRYOSTATID=D315-54-7271
+#$$SHIMID=292722
+#
+# Active Shim Gradients
+#
+Z           		-2386           
+Z2          		880             
+Z3          		-277            
+Z4          		-1565           
+Z5          		-342            
+Z6          		1324            
+Z7          		5798            
+Z8          		115             
+X           		-3022           
+XZ          		-1155           
+XZ2         		1155            
+XZ3         		-159            
+XZ4         		-1189           
+XZ5         		576             
+Y           		-14103          
+YZ          		2538            
+YZ2         		523             
+YZ3         		-294            
+YZ4         		-2106           
+YZ5         		-976            
+XY          		-56             
+XYZ         		664             
+XYZ2        		-651            
+XYZ3        		-286            
+XYZ4        		820             
+XYZ5        		-275            
+(X2-Y2)     		-3555           
+(X2-Y2)Z    		2177            
+(X2-Y2)Z2   		860             
+(X2-Y2)Z3   		-1392           
+(X2-Y2)Z4   		2085            
+(X2-Y2)Z5   		-226            
+X3          		-953            
+X3Z         		439             
+Y3          		1256            
+Y3Z         		376             
+#
+# Lock Parameter
+#
+FIELD		2817.971
+LOCKPHASE		 127.600
+LOCKPOWER		 -27.000
+LOCKGAIN		 127.984
+LOCKDC		 -75.000
+LOCKSHIFT		   7.240
+LOOPGAIN		 -12.000
+LOOPTIME		   0.400
+LOOPFILTER		 100.000
+#
+IEEE64_VERSION_CODE 1
+#
+# Shim currents 
+#
+SHIM_SETTING [ 1]     -478.07122029
+SHIM_SETTING [ 2]      317.85531157
+SHIM_SETTING [ 3]    -4108.31243538
+SHIM_SETTING [ 4]      -56.15091740
+SHIM_SETTING [ 5]    -1652.20149488
+SHIM_SETTING [ 6]     1158.88035589
+SHIM_SETTING [ 7]     5713.98167993
+SHIM_SETTING [ 8]    -5221.57422474
+SHIM_SETTING [ 9]     1344.13238137
+SHIM_SETTING [10]    -1190.07150947
+SHIM_SETTING [11]        0.00000000
+SHIM_SETTING [12]      879.76366431
+SHIM_SETTING [13]     1632.44035506
+SHIM_SETTING [14]     -674.84871549
+SHIM_SETTING [15]    -3396.57345956
+SHIM_SETTING [16]    -1198.59189791
+SHIM_SETTING [17]    -2844.59185234
+SHIM_SETTING [18]    -2313.16904643
+SHIM_SETTING [19]    -2437.77618797
+SHIM_SETTING [20]    -2955.08035608
+SHIM_SETTING [21]      610.13208383
+SHIM_SETTING [22]    -1555.32548192
+SHIM_SETTING [23]    -3929.82169201
+SHIM_SETTING [24]    -8608.45584789
+SHIM_SETTING [25]    -1244.40793605
+SHIM_SETTING [26]     1017.60222420
+SHIM_SETTING [27]     -249.18900587
+SHIM_SETTING [28]   -11559.98980960
+SHIM_SETTING [29]      324.72254969
+SHIM_SETTING [30]     1150.88772293
+SHIM_SETTING [31]   -11043.18131733
+SHIM_SETTING [32]   -15427.14301323
+SHIM_SETTING [33]       65.00201897
+SHIM_SETTING [34]     -678.87507325
+SHIM_SETTING [35]      159.03105840
+SHIM_SETTING [36]     -955.30035211
+SHIM_SETTING [37]    -7720.66629136
+SHIM_SETTING [38]    -9188.05522066
+SHIM_SETTING [39]   -13625.51271380
+SHIM_SETTING [40]        0.00000000

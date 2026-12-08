@@ -1,0 +1,33 @@
+##TITLE= Parameter file, TopSpin 4.4.0
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##NPOINTS= 5	$$ modification sequence number
+##ORIGIN= Bruker BioSpin GmbH & Co. KG
+##OWNER= nmr
+$$ 2026-12-02 17:51:46.931 -0500  nmr@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/12/pdata/1/curdat2
+$$ process C:\Bruker\TopSpin4.4.0\prog\au\bin\proc_2dhom.exe
+##$CUREXP= <>
+##$DATPATH= <>
+##$DATPATH2= <C:/Bruker/TopSpin4.4.0/data/user/nmr>
+##$DATPATH3= <C:/Bruker/TopSpin4.4.0/data/user/nmr>
+##$DETAILS= <>
+##$DU= </u>
+##$DU2= <C:\Bruker\TopSpin4.4.0>
+##$DU3= <>
+##$EXPNO= 1
+##$EXPNO2= 10
+##$EXPNO3= 10
+##$NAME= <>
+##$NAME2= <sample>
+##$NAME3= <sample>
+##$PROCNO= 1
+##$PROCNO2= 1
+##$PROCNO3= 1
+##$SCALE2= 1
+##$SCALE3= 1
+##$TYPE= <nmr>
+##$USER= <>
+##$USER2= <user>
+##$USER3= <>
+##END=

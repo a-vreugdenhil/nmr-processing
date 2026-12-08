@@ -162,6 +162,7 @@ starts; integral edges are draggable; peak picking has a pixel tolerance.
 | `glycan-1d-2d/11` | COSY (cosygpppqf, magnitude), raw shape (128, 954) |
 | `glycan-1d-2d/13` | edited HSQC (hsqcedetgpsp.3, echo-antiecho), raw (256, 946), SI 1024 x 2048 |
 | `glycan-1d-2d/14` | 13C JMOD |
+| `dimethylphenylsilanol/10, 11, 12` | 1H; 29Si INEPT (`ineptrd`); 1H-1H NOESY (`noesygpphpp`, States-TPPI, TopSpin F1 phase 90/-180, no LP). TopSpin's 2ri/2ir/2ii removed to save space (tests use 2rr) |
 | `glycan-1d-2d/glycan-1d-2d.nmrproc` | example session (`data_path` null, relative `10`) |
 
 Each has TopSpin's own `pdata/1` result, used as ground truth.
@@ -189,8 +190,8 @@ F1 encoding from acqu2s `FnMODE` (1 QF, 4 States, 5 States-TPPI, 6 echo-antiecho
 |---|---|---|
 | QF (COSY) | `conj(rows)`, magnitude after F1 FT | vs TopSpin 2rr corr 0.9992 (symmetrized) |
 | echo-antiecho (HSQC) | `1j * (antiecho - conj(echo))` after F2 phasing with TopSpin's own PHC0/PHC1 | corr 0.9955 |
-| States | `Re(first) + 1j*Re(second)` | synthetic test only: **needs a real NOESY/ROESY to confirm F1 direction** |
-| States-TPPI | as States, every second increment negated | synthetic test only |
+| States | `Re(first) + 1j*Re(second)` | synthetic test only (same code path as States-TPPI) |
+| States-TPPI | as States, every second increment negated | NOESY (dimethylphenylsilanol) vs TopSpin 2rr corr 0.9995 with TopSpin's settings |
 
 (The old scratch recipe's "PHC0 - 90" and "psi = 270" are exactly the echo-antiecho formula
 above; F1 PHC0 = 0 then matches TopSpin.)
@@ -211,7 +212,29 @@ F2 auto-phase (`auto_phase_f2`): FT of the first row pair (echo + antiecho), sig
 1D method (`auto_phase_mixed`, suits edited HSQC), +90 deg for echo-antiecho, then the overall
 sign so the strongest cross peaks are mostly positive (edited HSQC: CH/CH3 positive, CH2
 negative, as TopSpin). HSQC: 219.0/-14.8 vs TopSpin 220.2/-18.4. QF returns (0, 0). F1 phase
-defaults to 0/0 (correct for these pulse programs); no F1 auto-phase yet.
+defaults to 0/0 (correct for these pulse programs).
+
+`hypercomplex_f1(rows, encoding)` gives the cosine/sine F1 components (R, I), complex in F2
+(echo-antiecho: R = i(echo + antiecho), I = antiecho - echo; States: R = first, I = second;
+States-TPPI: both with every second increment negated). `combine_f1` = Re R + i Re I.
+
+Magnitude in F2 (`Settings2D.magnitude_f2`, TopSpin PH_mod = 2 "mc" in F2, standard for HMBC):
+sqrt(rr^2 + ir^2) with rr = F1-FT(Re R + i Re I).real and ir = F1-FT(Im R + i Im I).real.
+HMBC (`hmbcetgpl3nd`, echo-antiecho, 4096 x 2048) vs TopSpin corr 0.9959; |F1 complex| gave
+0.65, full four-quadrant magnitude 0.79. Defaults: pulse program starting with `hmbc` ->
+magnitude, F2 SINE SSB 0, no F2 phase. Not in testdata (50 MB); validated on the
+maintainer's Dec 2026 set. Heteronuclear SI1 default = 4 x next pow2(number of FIDs), 1024 to
+4096 (HSQC 256 FIDs -> 1024, HMBC 512 -> 2048, as TopSpin).
+
+F1 auto-phase (`auto_phase_f1`), homonuclear phase-sensitive only (NOESY/ROESY/TOCSY): each of
+the 8 strongest F2 columns (diagonal + cross peaks along F1) phased with `auto_phase_mixed`,
+median p1, then the diagonal made positive. NOESY: 89.5 / -180.0 vs TopSpin 90 / -180 (every
+column agrees). Heteronuclear (one peak per column cannot fix p1) keeps its F1 phase. Defaults
+for the NOESY then match TopSpin at 0.9994 with LP off (TopSpin used none; ours defaults to LP
+on, corr 0.88 from the sharper F1 only). NOE cross peaks come out negative (opposite to the
+diagonal), as expected for a small molecule. Session2D.auto_phase does F2 then F1.
+The window has "Magnitude in F2 (HMBC style)" for any phase-sensitive data; it hides the phase
+box and negative contours.
 
 Symmetrization: keep the smaller (in size) of each point and its mirror (TopSpin `syma`); only
 when homonuclear, square and both axes identical.
@@ -316,9 +339,10 @@ are untested until credentials exist; do a trial build first.
    height fit, integral show/hide and boxes, J tool, integral threshold).
 2. 2D: ~~engine for COSY and edited HSQC~~ and ~~first 2D window~~ (done). Next, after
    the maintainer tries the window: ~~2D session files~~, ~~cross-peak picking and export~~
-   (done), slice (row/column) display for phasing, pivoted 2D phasing,
-   F1 auto-phase, a short 2D section in the user guide. Get a NOESY or ROESY data set to
-   validate States/States-TPPI. DOSY is separate (diffusion fitting, not 2D FT).
+   (done), ~~F1 auto-phase~~, ~~HMBC magnitude mode~~, ~~States-TPPI validated (NOESY)~~
+   (done Dec 2026), slice (row/column) display for phasing, pivoted 2D phasing, a short 2D
+   section in the user guide. A ROESY or TOCSY would still be useful. DOSY is separate
+   (diffusion fitting, not 2D FT).
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
    NOESY occasionally (phase-sensitive homonuclear, States/States-TPPI, so they
    follow from a generic F1-encoding layer); DOSY occasionally (pseudo-2D: needs

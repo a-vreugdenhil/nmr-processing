@@ -1,0 +1,24 @@
+##TITLE= Parameter file, TopSpin 4.4.0
+##JCAMPDX= 5.0
+##DATATYPE= Parameter Values
+##NPOINTS= 260	$$ modification sequence number
+##ORIGIN= Bruker BioSpin GmbH & Co. KG
+##OWNER= nmr
+$$ 2026-12-02 17:51:44.307 -0500  nmr@instrument
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/12/acqu2s
+$$ process C:\Bruker\TopSpin4.4.0\prog\mod\acqdataserver.exe
+##$ACQT0= 0
+##$BF1= 400.3
+##$FnILOOP= 1
+##$FnMODE= 5
+##$NUC1= <1H>
+##$NusJSP= 0
+##$NusT2= 1
+##$NusTD= 256
+##$O1= 1603.38341879651
+##$ProjAngle= 0
+##$SFO1= 400.301603383419
+##$SW= 9.25228295964683
+##$SW_h= 3703.70370370371
+##$TD= 256
+##END=
