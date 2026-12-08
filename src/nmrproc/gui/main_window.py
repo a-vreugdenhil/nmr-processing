@@ -95,6 +95,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._save_dir = str(Path.home())  # where save and export dialogs start
         self._session_path = None  # the session file in use, if any
         self._saved_snapshot = None  # what the session looked like when last loaded or saved
+        self._image_options = None  # last choices in Export image (format, dpi, size)
         self.setWindowTitle(f"nmrproc {__version__}")
         self.resize(1250, 760)
         self.setAcceptDrops(True)
@@ -135,10 +136,12 @@ class MainWindow(QtWidgets.QMainWindow):
                                               self.export_integrals)
         self.export_couplings_action = action("Export &J couplings (CSV)...",
                                               self.export_couplings)
+        self.export_image_action = action("Export &image (TIFF, PNG, PDF, SVG)...",
+                                          self.export_image, QtGui.QKeySequence("Ctrl+E"))
         quit_action = action("&Quit", self.close, QtGui.QKeySequence.StandardKey.Quit)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
                      self.export_peaks_action, self.export_integrals_action,
-                     self.export_couplings_action):
+                     self.export_couplings_action, self.export_image_action):
             item.setEnabled(False)
         file_menu.addAction(self.open_action)
         file_menu.addAction(self.open_session_action)
@@ -150,6 +153,7 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addAction(self.export_peaks_action)
         file_menu.addAction(self.export_integrals_action)
         file_menu.addAction(self.export_couplings_action)
+        file_menu.addAction(self.export_image_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
 
@@ -1125,6 +1129,34 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusBar().showMessage(f"Saved {message} to {path}")
         return True
 
+    def export_image(self, path=None, options=None) -> bool:
+        """Save the plot as TIFF, PNG, PDF or SVG at a chosen size and resolution.
+
+        With ``path`` and ``options`` given nothing is asked (used by tests and --self-test).
+        """
+        from nmrproc.gui.image_export import ExportImageDialog, save_figure_image
+
+        if self._spectrum is None:
+            return False
+        if options is None:
+            dialog = ExportImageDialog(self, self._image_options)
+            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return False
+            options = dialog.options()
+        if path is None:
+            path = self._ask_save_path("Export image", f"{self._experiment_name}.{options.fmt}",
+                                       ExportImageDialog.file_filter(options.fmt))
+            if not path:
+                return False
+        try:
+            written = save_figure_image(self.figure, path, options)
+        except (OSError, ValueError, ImportError) as exc:
+            QtWidgets.QMessageBox.critical(self, "Could not save image", f"{path}\n\n{exc}")
+            return False
+        self._image_options = options
+        self.statusBar().showMessage(f"Saved the image to {written}")
+        return True
+
     def export_spectrum(self, path=None) -> bool:
         """Write the processed spectrum (ppm and intensity) as CSV."""
         return self._export(lambda p: spectrum_to_csv(p, self._spectrum), path,
@@ -1506,7 +1538,7 @@ class MainWindow(QtWidgets.QMainWindow):
             widget.setEnabled(enabled)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
                      self.export_peaks_action, self.export_integrals_action,
-                     self.export_couplings_action):
+                     self.export_couplings_action, self.export_image_action):
             item.setEnabled(enabled)
 
     def _sync_controls(self):

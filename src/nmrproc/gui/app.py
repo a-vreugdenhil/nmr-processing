@@ -75,8 +75,29 @@ def _run_self_test(data_path, messages) -> int:
         out = Path(folder) / "spectrum.csv"
         if not window.export_spectrum(out) or out.stat().st_size == 0:
             return 4
-    print(f"self-test OK: {len(spectrum.ppm)} points")
+        failed = _check_image_export(window, Path(folder))
+        if failed or messages:
+            print("self-test FAILED: image export", *failed, *messages, sep="\n")
+            return 5
+    print(f"self-test OK: {len(spectrum.ppm)} points, images: TIFF, PNG, PDF, SVG")
     return 0
+
+
+def _check_image_export(window, folder: Path) -> list[str]:
+    """Write every image format the program offers; the names of any that fail.
+
+    Matplotlib loads its PDF/SVG writers only when saving, so a build that leaves one out
+    still starts and shows spectra; this catches it before testers do (beta 1 lacked PDF).
+    """
+    from nmrproc.gui.image_export import FORMATS, ImageOptions
+
+    failed = []
+    for _text, fmt, _filter, _bitmap in FORMATS:
+        out = folder / f"spectrum.{fmt}"
+        ok = window.export_image(out, ImageOptions(fmt=fmt, dpi=150))
+        if not ok or not out.exists() or out.stat().st_size == 0:
+            failed.append(fmt.upper())
+    return failed
 
 
 def main(argv=None) -> int:

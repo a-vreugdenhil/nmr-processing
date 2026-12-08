@@ -34,7 +34,7 @@ UI_LABELS = [
     "Export &peak list (CSV)", "Draw integrals: drag across a peak", "Suggest ranges",
     "Set selected to this value", "Show integrals", "Measure J: click two lines",
     "Analyse multiplet: drag across it", "Digital resolution", "&Save session",
-    "&Report a problem", "Process", "Analyze",
+    "&Report a problem", "Process", "Analyze", "Export &image (TIFF, PNG, PDF, SVG)",
 ]
 
 SECTIONS = [
@@ -85,8 +85,10 @@ SECTIONS = [
     ("Saving your work",
      ("<b>File > Save session</b> keeps your processing settings, reference, integrals and J "
      "measurements so you can reopen them later. The File menu also exports the spectrum, "
-     "integrals and J couplings as CSV files. Problems or suggestions: <b>Help > Report a "
-     "problem</b>.")),
+     "integrals and J couplings as CSV files, and <b>File > Export image</b> saves the plot as "
+     "currently zoomed, on a white background, as TIFF, PNG, PDF or SVG at the size and "
+     "resolution you choose (for example 17 x 10 cm at 300 or 600 dpi). Problems or "
+     "suggestions: <b>Help > Report a problem</b>.")),
 ]
 
 ZOOM_NOTE = (
