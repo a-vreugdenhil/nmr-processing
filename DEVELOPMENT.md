@@ -28,12 +28,13 @@ fluent in git**, so git instructions must be explicit, step by step.
 | 2D processing engine (`processing2d.py`): COSY (QF) and echo-antiecho HSQC, F2 auto-phase, fast LP | Done, validated against TopSpin (section 6) |
 | 2D window (`gui/window2d.py`): contours, levels, per-dimension processing, phase, 1D traces, referencing, cursor readout | Done (first version) |
 | 2D session files and cross-peak picking/export | Done |
+| 2D crosshair (drop lines to the axis spectra) and File > Export image | Done |
 | 2D user guide | Not started |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 365 tests, about 2.5 minutes. Run `pytest -ra`.
+Test suite: about 445 tests, about 4 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -308,6 +309,11 @@ Per change (Windows cmd; **use double quotes** in commit messages):
 If `git commit` says "nothing to commit", the files were probably extracted
 to the wrong folder.
 
+**After the version changes** (a new `__version__` in `src/nmrproc/__init__.py`, including
+after pulling one), run `pip install -e ".[dev]"` again in the venv. The installed package
+metadata keeps the old version until then, and `test_one_version_number_everywhere` fails
+locally (CI installs fresh, so it passes there).
+
 **Branches (since beta 1):** `main` = development (2D work). `release/0.1` = the stable 1D line
 the beta testers use; it only receives 1D fixes. Tags `beta-0.1.0b1` and `beta-0.1.0b2` mark the code of the beta
 installers (tag names starting with `v` would trigger a public GitHub Release, so testers'
@@ -385,7 +391,13 @@ are untested until credentials exist; do a trial build first.
 2. 2D: ~~engine for COSY and edited HSQC~~ and ~~first 2D window~~ (done). Next, after
    the maintainer tries the window: ~~2D session files~~, ~~cross-peak picking and export~~
    (done), ~~F1 auto-phase~~, ~~HMBC magnitude mode~~, ~~States-TPPI validated (NOESY)~~
-   (done Dec 2026), slice (row/column) display for phasing, pivoted 2D phasing, a short 2D
+   (done Dec 2026), ~~crosshair~~ (done Dec 2026, asked for by a 2D user: "Crosshair (X)"
+   checkbox under Reference and view; grey lines from the pointer through the contour plot and
+   the top and side spectra; off at start, then remembers the last choice while the program
+   runs, and is saved in 2D sessions as `display.crosshair`; the lines are matplotlib
+   `animated` artists drawn by blitting over a saved background (`draw_event`), so mouse
+   moves never redraw contours; never in exported images), slice (row/column) display for
+   phasing, pivoted 2D phasing, a short 2D
    section in the user guide. A ROESY or TOCSY would still be useful. DOSY is separate
    (diffusion fitting, not 2D FT).
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
@@ -411,8 +423,9 @@ are untested until credentials exist; do a trial build first.
      verified with a local Linux PyInstaller build.)
    - ~~File > Export image...~~ (done: `gui/image_export.py`, Ctrl+E; TIFF/PNG/PDF/SVG,
      150/300/600 dpi or custom, size in cm or inches (default 17 x 10 cm), plot only on white,
-     TIFF LZW; the on-screen figure is resized only while writing). Same in the 2D window
-     later (on main).
+     TIFF LZW; the on-screen figure is resized only while writing). ~~Same in the 2D window~~
+     (done on main, Dec 2026: File > Export image, Ctrl+E, default 17 x 15 cm; contours and
+     axis spectra as zoomed).
    - ~~Referencing from TopSpin on load; 19F/29Si standard references; per-nucleus processing
      defaults; INEPT as mixed-sign~~ (done Dec 2026; see section 4).
    - ~~Test on real 13C{1H}, 19F{1H} and 29Si data~~ (done 8 Dec: auto-phase agrees with

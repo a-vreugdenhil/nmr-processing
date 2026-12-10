@@ -151,7 +151,7 @@ def checked_display(data: dict) -> dict:
                                           high=100.0)
     if "levels" in saved:
         display["levels"] = _number(saved["levels"], "levels", low=1, high=30, integer=True)
-    for key in ("positive", "negative"):
+    for key in ("positive", "negative", "crosshair"):
         if key in saved:
             if not isinstance(saved[key], bool):
                 raise SessionFileError(f"The session file has an invalid value for '{key}'.")

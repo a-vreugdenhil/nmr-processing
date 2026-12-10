@@ -211,10 +211,10 @@ def test_trace_choices(hsqc):
     combo = hsqc.trace_combos["f2"]
     combo.setCurrentIndex(combo.findData(TRACE_NONE))
     hsqc._on_trace_choice("f2")
-    assert not hsqc.ax_top.lines
+    assert not any(line in hsqc._trace_lines for line in hsqc.ax_top.lines)
     combo.setCurrentIndex(combo.findData(TRACE_PROJECTION))
     hsqc._on_trace_choice("f2")
-    assert hsqc.ax_top.lines
+    assert any(line in hsqc._trace_lines for line in hsqc.ax_top.lines)
     assert hsqc._add_trace_folder("f1", PROTON)  # any 1D folder can be chosen
     assert hsqc.trace_combos["f1"].currentData() == str(PROTON)
 
