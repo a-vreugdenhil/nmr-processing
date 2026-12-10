@@ -1,0 +1,26 @@
+##TITLE= Audit trail, TopSpin 4.4.0
+##JCAMPDX= 5.01
+##ORIGIN= Bruker BioSpin GmbH & Co. KG
+##OWNER= root
+$$ /root/.topspin-instrument/local_acqu/sample/11/audita.txt
+##AUDIT TRAIL=  $$ (NUMBER, WHEN, WHO, WHERE, PROCESS, VERSION, WHAT)
+(   1,<2026-12-02T19:35:02.576+0000>,<instrument\nmr>,<instrument>,<go4>,<TopSpin 4.4.0>,
+      <acquisition in progress>)
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/11/audita.txt
+(   2,<2026-12-02T20:12:50.930+0000>,<instrument\nmr>,<instrument>,<go4>,<TopSpin 4.4.0>,
+      <created by zg on 'Avance' (instrument) by user 'instrument\nmr'
+       on data set with UUID '77d591da-ee87-11f1-bd2b-0030d6368905'
+       started at 2026-12-02 19:35:02.576 +0000, POWCHK enabled, PULCHK disabled,
+       completed at 2026-12-02 20:12:50.926 +0000
+       configuration hash MD5:
+       23 BC C7 E7 2C 90 B7 E0 DB EA 16 D4 C2 82 99 22
+       double data hash MD5: 64K
+       AD 66 19 5F E3 51 6D 49 F2 E2 21 14 01 2F 40 38>)
+(   3,<2026-12-02T15:12:46.771-0500>,<nmr>,<instrument>,<xwish3>,<TopSpin 4.4.0>,
+      <ICON-NMR User ID: user
+       double data hash MD5: 64K
+       AD 66 19 5F E3 51 6D 49 F2 E2 21 14 01 2F 40 38>)
+##END=
+
+$$ hash MD5
+$$ FB 4A 64 9A A8 6A 13 24 45 D0 69 F0 FF FD 96 01

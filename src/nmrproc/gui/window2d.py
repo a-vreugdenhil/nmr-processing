@@ -260,8 +260,15 @@ class Window2D(QtWidgets.QMainWindow):
                                   "(removes t1 noise). For homonuclear spectra such as COSY.")
         self.sym_check.toggled.connect(self._on_symmetrize)
         self.sym_check.setVisible(fid.homonuclear)
+        self.magnitude_check = QtWidgets.QCheckBox("Magnitude in F2 (HMBC style)")
+        self.magnitude_check.setToolTip(
+            "Show the spectrum as a magnitude (all peaks positive, no phasing needed).\n"
+            "Usual for HMBC; switched on automatically for HMBC experiments.")
+        self.magnitude_check.toggled.connect(self._on_magnitude)
+        self.magnitude_check.setVisible(self.session.can_show_magnitude)
         grid.addWidget(self.lp_check, 5, 0, 1, 3)
         grid.addWidget(self.sym_check, 6, 0, 1, 3)
+        grid.addWidget(self.magnitude_check, 7, 0, 1, 3)
         col.addWidget(proc_box)
 
         self.phase_box = QtWidgets.QGroupBox("Phase")
@@ -276,7 +283,9 @@ class Window2D(QtWidgets.QMainWindow):
             slider.valueChanged.connect(lambda value, d=dim, n=name: self._on_phase(d, n, value))
             v.addWidget(slider)
         row = QtWidgets.QHBoxLayout()
-        self.auto_phase_button = QtWidgets.QPushButton("Auto phase F2")
+        self.auto_phase_button = QtWidgets.QPushButton("Auto phase")
+        self.auto_phase_button.setToolTip("F2 phase automatically; for NOESY/ROESY-type (same "
+                                          "nucleus in both dimensions) also the F1 phase.")
         self.auto_phase_button.clicked.connect(self._on_auto_phase)
         self.reset_phase_button = QtWidgets.QPushButton("Reset")
         self.reset_phase_button.clicked.connect(self._on_reset_phase)
@@ -423,7 +432,7 @@ class Window2D(QtWidgets.QMainWindow):
 
     def _sync_controls(self):
         s = self.session.settings
-        widgets = [self.lp_check, self.sym_check, self.diagonal_check,
+        widgets = [self.lp_check, self.sym_check, self.diagonal_check, self.magnitude_check,
                    *self.window_combos.values(),
                    *self.lb_spins.values(), *self.ssb_spins.values(), *self.size_combos.values()]
         for w in widgets:
@@ -442,6 +451,8 @@ class Window2D(QtWidgets.QMainWindow):
             self.ssb_spins[dim].setEnabled(d.window in ("sine", "qsine"))
         self.lp_check.setChecked(s.linear_prediction)
         self.sym_check.setChecked(s.symmetrize)
+        self.magnitude_check.setChecked(s.magnitude_f2)
+        self._show_phase_controls()
         self.diagonal_check.setChecked(not self.session.skip_diagonal)
         for w in widgets:
             w.blockSignals(False)
@@ -481,6 +492,17 @@ class Window2D(QtWidgets.QMainWindow):
     def _on_lp(self, checked):
         self.session.settings.linear_prediction = checked
         self._schedule()
+
+    def _on_magnitude(self, checked):
+        self.session.settings.magnitude_f2 = checked
+        self._show_phase_controls()
+        self._schedule()
+
+    def _show_phase_controls(self):
+        """Phase controls and negative contours only make sense for phased spectra."""
+        phased = self.session.phase_sensitive
+        self.phase_box.setVisible(phased)
+        self.negative_check.setVisible(phased)
 
     def _on_symmetrize(self, checked):
         self.session.settings.symmetrize = checked

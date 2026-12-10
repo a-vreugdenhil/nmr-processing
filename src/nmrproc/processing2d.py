@@ -75,6 +75,7 @@ class Settings2D:
     lp_factor: int = 2  # LP extends F1 to this many times the acquired increments
     lp_order: int = 32  # number of LP coefficients (TopSpin's NCOEF)
     symmetrize: bool = False  # homonuclear only: keep the smaller of each symmetric pair
+    magnitude_f2: bool = False  # phase-sensitive data shown as magnitude in F2 (HMBC)
 
 
 def _next_pow2(n: int) -> int:
@@ -90,22 +91,30 @@ def default_settings(fid: FID2D, phase: bool = True) -> Settings2D:
     F2 phase found automatically. All use linear prediction to twice the increments.
     """
     rows, points = fid.data.shape
-    increments = rows if fid.encoding == "qf" else rows // 2
     ssb = 0.0 if fid.encoding == "qf" else 2.0
+    hmbc = is_hmbc(fid.pulse_program) and fid.encoding != "qf"
     if fid.homonuclear:
         si2 = si1 = min(max(_next_pow2(points), 1024), 4096)
-    else:
+    else:  # as TopSpin's standard sets: F1 four times the number of FIDs (HSQC 1024, HMBC 2048)
         si2 = min(2 * _next_pow2(points), 4096)
-        si1 = min(max(4 * _next_pow2(increments), 1024), 2048)
+        si1 = min(max(4 * _next_pow2(rows), 1024), 4096)
     settings = Settings2D(
-        f2=DimSettings(window="qsine", ssb=ssb, si=si2),
+        f2=DimSettings(window="sine" if hmbc else "qsine", ssb=0.0 if hmbc else ssb, si=si2),
         f1=DimSettings(window="qsine", ssb=ssb, si=si1),
         symmetrize=fid.encoding == "qf" and fid.homonuclear,
+        magnitude_f2=hmbc,
     )
-    if phase and fid.encoding != "qf":
+    if phase and fid.encoding != "qf" and not hmbc:
         p0, p1 = auto_phase_f2(fid, settings)
         settings.f2.p0, settings.f2.p1 = p0, p1
+        if fid.homonuclear:
+            settings.f1.p0, settings.f1.p1 = auto_phase_f1(fid, settings)
     return settings
+
+
+def is_hmbc(pulse_program: str) -> bool:
+    """HMBC experiments are usually shown in magnitude mode (TopSpin: PH_mod = mc in F2)."""
+    return pulse_program.strip().lower().startswith("hmbc")
 
 
 def settings_from_topspin(procs: dict, proc2s: dict, symmetrize: bool = False) -> Settings2D:
@@ -121,7 +130,8 @@ def settings_from_topspin(procs: dict, proc2s: dict, symmetrize: bool = False) -
 
     lp = int(proc2s.get("ME_mod", 0)) != 0
     return Settings2D(f2=dim(procs), f1=dim(proc2s), linear_prediction=lp,
-                      lp_order=int(proc2s.get("NCOEF", 0)) or 32, symmetrize=symmetrize)
+                      lp_order=int(proc2s.get("NCOEF", 0)) or 32, symmetrize=symmetrize,
+                      magnitude_f2=int(procs.get("PH_mod", 1)) == 2)
 
 
 # ---- building blocks --------------------------------------------------------------------------
@@ -231,6 +241,24 @@ def _predict_signal_columns(data: np.ndarray, n_total: int, order: int) -> np.nd
     return out
 
 
+def hypercomplex_f1(rows: np.ndarray, encoding: str) -> tuple[np.ndarray, np.ndarray]:
+    """The cosine- and sine-modulated F1 components (R, I) of phase-sensitive data.
+
+    Both are complex in F2. ``combine_f1`` uses Re(R) + i Re(I) (the real F2 part, as for a
+    phased spectrum); magnitude in F2 also needs Im(R) + i Im(I).
+    """
+    if encoding not in ENCODINGS or encoding == "qf":
+        raise NotImplementedError(f"No hypercomplex components for {encoding!r} data.")
+    n_pairs = rows.shape[0] // 2
+    a, b = rows[0:2 * n_pairs:2], rows[1:2 * n_pairs:2]
+    if encoding == "echo-antiecho":
+        return 1j * (a + b), b - a
+    if encoding == "states-tppi":
+        sign = ((-1.0) ** np.arange(n_pairs))[:, None]
+        return a * sign, b * sign
+    return a, b
+
+
 def combine_f1(rows: np.ndarray, encoding: str) -> np.ndarray:
     """Turn F2-processed rows into complex F1 interferograms (one per F2 column).
 
@@ -246,14 +274,8 @@ def combine_f1(rows: np.ndarray, encoding: str) -> np.ndarray:
     if encoding not in ENCODINGS:
         raise NotImplementedError(
             f"F1 encoding {encoding!r} is not supported yet (supported: {', '.join(ENCODINGS)}).")
-    n_pairs = rows.shape[0] // 2
-    a, b = rows[0:2 * n_pairs:2], rows[1:2 * n_pairs:2]
-    if encoding == "echo-antiecho":
-        return 1j * (b - np.conj(a))
-    c = a.real + 1j * b.real
-    if encoding == "states-tppi":
-        c = c * ((-1.0) ** np.arange(n_pairs))[:, None]
-    return c
+    cosine, sine = hypercomplex_f1(rows, encoding)
+    return cosine.real + 1j * sine.real
 
 
 def symmetrize(data: np.ndarray) -> np.ndarray:
@@ -298,9 +320,17 @@ def process_2d(fid: FID2D, settings: Settings2D | None = None) -> Spectrum2D:
             f"F1 encoding {fid.encoding!r} is not supported yet "
             f"(supported: {', '.join(ENCODINGS)}).")
     rows = process_f2(fid, settings.f2)
-    spec = process_f1(combine_f1(rows, fid.encoding), settings, fid.f1.sw_hz)
-    magnitude = fid.encoding == "qf"
-    out = np.abs(spec) if magnitude else spec.real
+    if settings.magnitude_f2 and fid.encoding != "qf":
+        # TopSpin's magnitude in F2: sqrt(rr^2 + ir^2), from both F2 parts of the data.
+        cosine, sine = hypercomplex_f1(rows, fid.encoding)
+        real_f2 = process_f1(cosine.real + 1j * sine.real, settings, fid.f1.sw_hz).real
+        imag_f2 = process_f1(cosine.imag + 1j * sine.imag, settings, fid.f1.sw_hz).real
+        out = np.hypot(real_f2, imag_f2)
+        magnitude = True
+    else:
+        spec = process_f1(combine_f1(rows, fid.encoding), settings, fid.f1.sw_hz)
+        magnitude = fid.encoding == "qf"
+        out = np.abs(spec) if magnitude else spec.real
     symmetrized = False
     same_axes = (np.isclose(fid.f1.sw_hz, fid.f2.sw_hz, rtol=1e-6)
                  and np.isclose(fid.f1.left_ppm, fid.f2.left_ppm, atol=1e-6))
@@ -349,5 +379,42 @@ def auto_phase_f2(fid: FID2D, settings: Settings2D) -> tuple[float, float]:
     data = process_2d(fid, trial).data
     strong = np.abs(data) > 0.3 * float(np.abs(data).max())
     if np.sum(data[strong]) < 0:
+        p0 += 180.0
+    return (p0 + 180.0) % 360.0 - 180.0, p1
+
+
+def auto_phase_f1(fid: FID2D, settings: Settings2D, columns: int = 8) -> tuple[float, float]:
+    """Automatic F1 phase (PHC0, PHC1) for homonuclear phase-sensitive data (NOESY, ROESY,
+    TOCSY).
+
+    Each of the strongest F2 columns holds a diagonal peak and its cross peaks along F1, enough
+    to fix both phase orders; the sign-independent 1D method phases each and the median is
+    taken. The diagonal is then made positive. Heteronuclear spectra (one peak per column, which
+    cannot fix a first-order phase) and magnitude data return their current F1 phase.
+    Typically gives 90 / -180 for States-TPPI pulse programs with a half-dwell first increment.
+    """
+    from nmrproc.data import Spectrum
+    from nmrproc.phasing import auto_phase_mixed
+
+    if fid.encoding == "qf" or settings.magnitude_f2 or not fid.homonuclear:
+        return settings.f1.p0, settings.f1.p1
+    trial = replace(settings, f1=replace(settings.f1, p0=0.0, p1=0.0), symmetrize=False)
+    rows = process_f2(fid, trial.f2)
+    spec = process_f1(combine_f1(rows, fid.encoding), trial, fid.f1.sw_hz)
+    strongest = np.argsort(-np.abs(spec).max(axis=0))[:columns]
+    estimates = []
+    for j in strongest:
+        trace = Spectrum(data=spec[:, j], ppm=np.linspace(1.0, 0.0, spec.shape[0]),
+                         sw_hz=fid.f1.sw_hz, sf_mhz=fid.f1.bf_mhz)
+        estimates.append(auto_phase_mixed(trace))
+    p1 = float(np.median([e[1] for e in estimates]))
+    p0 = float(np.degrees(np.angle(np.mean([np.exp(2j * np.radians(e[0] + (e[1] - p1) * 0.5))
+                                            for e in estimates]))) / 2)
+    phased = replace(trial, f1=replace(trial.f1, p0=p0, p1=p1))
+    data = process_2d(fid, phased).data
+    n = min(data.shape)
+    rows_i = np.linspace(0, data.shape[0] - 1, n).astype(int)
+    cols_j = np.linspace(0, data.shape[1] - 1, n).astype(int)
+    if np.sum(data[rows_i, cols_j]) < 0:  # diagonal points: make the diagonal positive
         p0 += 180.0
     return (p0 + 180.0) % 360.0 - 180.0, p1

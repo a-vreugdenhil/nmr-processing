@@ -1,0 +1,17 @@
+ <TRX channel="2">
+	<summary>Optimal performance achieved</summary>
+	<maxAdcModulation>
+		<utcDate>02-19:29:45.356</utcDate>
+		<adcModulationPercent>44</adcModulationPercent>
+		<numScan>14</numScan>
+		<numExp>0</numExp>
+	</maxAdcModulation>
+	<minAdcModulation>
+		<utcDate>02-19:29:40.328</utcDate>
+		<adcModulationPercent>33</adcModulationPercent>
+		<numScan>13</numScan>
+		<numExp>0</numExp>
+	</minAdcModulation>
+	<adcOverflow>no</adcOverflow>
+</TRX>
+

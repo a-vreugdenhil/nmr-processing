@@ -13,7 +13,13 @@ import numpy as np
 from nmrproc.data import FID2D, Spectrum, Spectrum2D
 from nmrproc.io import dimensions, load_fid_2d
 from nmrproc.peaks2d import Peak2D, peak_near, pick_peaks_2d
-from nmrproc.processing2d import Settings2D, auto_phase_f2, default_settings, process_2d
+from nmrproc.processing2d import (
+    Settings2D,
+    auto_phase_f1,
+    auto_phase_f2,
+    default_settings,
+    process_2d,
+)
 
 SIZE_CHOICES = (256, 512, 1024, 2048, 4096, 8192)
 LEVEL_FACTOR = 1.4  # ratio between neighbouring contour levels
@@ -80,6 +86,13 @@ class Session2D:
 
     @property
     def phase_sensitive(self) -> bool:
+        """True when the spectrum is phased (not a magnitude spectrum such as COSY or HMBC)."""
+        return (self.fid is not None and self.fid.encoding != "qf"
+                and not (self.settings is not None and self.settings.magnitude_f2))
+
+    @property
+    def can_show_magnitude(self) -> bool:
+        """Phase-sensitive data can be shown in magnitude mode in F2 instead (HMBC style)."""
         return self.fid is not None and self.fid.encoding != "qf"
 
     def load(self, path) -> FID2D:
@@ -110,8 +123,12 @@ class Session2D:
                        ppm_f2=spec.ppm_f2 + self.reference_f2)
 
     def auto_phase(self) -> None:
+        """F2 phase from the first increment; for homonuclear spectra (NOESY, ROESY) also the
+        F1 phase from the strongest columns. Heteronuclear F1 phases are left as they are."""
         p0, p1 = auto_phase_f2(self.fid, self.settings)
         self.settings.f2.p0, self.settings.f2.p1 = wrap_angle(p0), p1
+        f1_p0, f1_p1 = auto_phase_f1(self.fid, self.settings)
+        self.settings.f1.p0, self.settings.f1.p1 = wrap_angle(f1_p0), f1_p1
 
     def reset_phase(self) -> None:
         for dim in (self.settings.f2, self.settings.f1):

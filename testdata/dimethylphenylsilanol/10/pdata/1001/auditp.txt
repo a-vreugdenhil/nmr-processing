@@ -1,0 +1,51 @@
+##TITLE= Audit trail, TopSpin 4.4.0
+##JCAMPDX= 5.01
+##ORIGIN= Bruker BioSpin GmbH & Co. KG
+##OWNER= nmr
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/pdata/1001/auditp.txt
+##AUDIT TRAIL=  $$ (NUMBER, WHEN, WHO, WHERE, PROCESS, VERSION, WHAT)
+(   1,<2026-12-02T19:28:24.483+0000>,<instrument\nmr>,<instrument>,<go4>,<TopSpin 4.4.0>,
+      <acquisition in progress>)
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/audita.txt
+(   2,<2026-12-02T19:29:57.939+0000>,<instrument\nmr>,<instrument>,<go4>,<TopSpin 4.4.0>,
+      <created by zg on 'Avance' (instrument) by user 'instrument\nmr'
+       on data set with UUID '8a8ea1be-ee86-11f1-8f35-0030d6368905'
+       started at 2026-12-02 19:28:24.483 +0000, POWCHK enabled, PULCHK disabled,
+       completed at 2026-12-02 19:29:57.938 +0000
+       configuration hash MD5:
+       23 BC C7 E7 2C 90 B7 E0 DB EA 16 D4 C2 82 99 22
+       double data hash MD5: 64K
+       19 F3 07 78 EA DC 31 0C D1 C2 30 E5 3D B6 D7 16>)
+(   3,<2026-12-02T14:29:53.794-0500>,<nmr>,<instrument>,<xwish3>,<TopSpin 4.4.0>,
+      <ICON-NMR User ID: user
+       double data hash MD5: 64K
+       19 F3 07 78 EA DC 31 0C D1 C2 30 E5 3D B6 D7 16>)
+(   4,<2026-12-02T17:05:40.335-0500>,<nmr>,<instrument>,<proc1d>,<TopSpin 4.4.0>,
+      <Start of raw data processing
+       ef LB = 0.3 FT_mod = 6 PKNL = 1 SI = 64K 
+       data hash MD5: 64K
+       92 98 E1 54 1F 89 51 EB 88 DA C5 99 0C 86 D2 BB>)
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/pdata/1001/auditp.txt
+(   5,<2026-12-02T17:05:41.397-0500>,<nmr>,<instrument>,<proc1d>,<TopSpin 4.4.0>,
+      <apk0 
+       data hash MD5: 64K
+       73 B3 B0 2B D1 7B 16 1E 3D AF 79 E7 F1 AF 9C B0>)
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10//pdata/1001/auditp.txt
+(   6,<2026-12-02T17:05:41.459-0500>,<nmr>,<instrument>,<sref>,<TopSpin 4.4.0>,
+      <sref
+       data hash MD5: 64K
+       73 B3 B0 2B D1 7B 16 1E 3D AF 79 E7 F1 AF 9C B0>)
+$$ C:/Bruker/TopSpin4.4.0/data/user/nmr/sample/10/pdata/1001/auditp.txt
+(   7,<2026-12-02T17:05:41.647-0500>,<nmr>,<instrument>,<proc1d>,<TopSpin 4.4.0>,
+      <abs ABSG = 5 
+       data hash MD5: 64K
+       8C 90 2C AF 88 E9 A5 18 C2 C1 5C AF E4 49 35 2D>)
+(   8,<2026-12-02T17:05:41.647-0500>,<nmr>,<instrument>,<au_getlcosy>,<TopSpin 4.4.0>,
+      <au_getlcosy used integrals for SW determination for 2D dataset
+       sample 12 1 C:/Bruker/TopSpin4.4.0/data/user/nmr
+       data hash MD5: 64K
+       8C 90 2C AF 88 E9 A5 18 C2 C1 5C AF E4 49 35 2D>)
+##END=
+
+$$ hash MD5
+$$ 65 47 3A 75 E4 C5 71 37 12 42 03 57 ED 36 29 95

@@ -415,3 +415,22 @@ def test_opening_a_2d_session_leaves_1d_work_alone(qapp, monkeypatch, tmp_path, 
         window.close()
     monkeypatch.setattr(MainWindow, "_ask_unsaved", lambda self: "discard")
     main.close()
+
+
+@needs_data
+def test_magnitude_checkbox_hides_phase_controls(hsqc, qapp):
+    assert hsqc.magnitude_check.isVisibleTo(hsqc) and not hsqc.magnitude_check.isChecked()
+    hsqc.magnitude_check.setChecked(True)
+    _flush(qapp, hsqc)
+    assert hsqc._spectrum.magnitude and hsqc._spectrum.data.min() >= 0
+    assert not hsqc.phase_box.isVisibleTo(hsqc)
+    assert not hsqc.negative_check.isVisibleTo(hsqc)
+    assert len(hsqc._contours) == 1
+    hsqc.magnitude_check.setChecked(False)
+    _flush(qapp, hsqc)
+    assert hsqc.phase_box.isVisibleTo(hsqc) and not hsqc._spectrum.magnitude
+
+
+@needs_data
+def test_cosy_has_no_magnitude_checkbox(cosy):
+    assert not cosy.magnitude_check.isVisibleTo(cosy)
