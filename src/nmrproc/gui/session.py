@@ -10,7 +10,7 @@ from nmrproc.baseline import FLEXIBILITY_CHOICES, correct_baseline
 from nmrproc.coupling import Coupling
 from nmrproc.data import FID, Spectrum
 from nmrproc.integration import Integral, find_integral_regions, integrate, normalize_integrals
-from nmrproc.io import load_fid_1d
+from nmrproc.io import load_fid_1d, read_procs_file
 from nmrproc.peaks import Peak, pick_peaks
 from nmrproc.phasing import auto_phase_checked, is_mixed_sign_experiment
 from nmrproc.processing import default_si, process_1d, set_reference
@@ -34,7 +34,19 @@ COMMON_REFERENCES = (
     ("Methanol-d4", "13C", 49.00),
     ("Benzene-d6", "13C", 128.06),
     ("85% H3PO4", "31P", 0.00),
+    ("CFCl3", "19F", 0.00),
+    ("C6F6", "19F", -164.9),
+    ("Trifluoroacetic acid (TFA)", "19F", -76.55),
+    ("Trifluorotoluene (PhCF3)", "19F", -63.72),
+    ("TMS", "29Si", 0.00),
 )
+
+# Line broadening (Hz) used when a data set has no TopSpin processing parameters: 0.3 Hz keeps
+# 1H multiplets sharp; heteronuclei usually have broader lines and less signal, so 1 Hz.
+DEFAULT_LB_HZ = {"1H": 0.3}
+DEFAULT_LB_OTHER_HZ = 1.0
+# TopSpin's WDW codes and the window names used here.
+_TOPSPIN_WINDOWS = {0: "none", 1: "exponential", 2: "gaussian", 3: "sine", 4: "qsine"}
 
 
 def wrap_angle(angle: float) -> float:
@@ -52,7 +64,7 @@ class Settings:
     p0: float = 0.0  # zero-order phase at the pivot, degrees
     p1: float = 0.0  # first-order phase across the full spectral width, degrees
     pivot: float = 0.0  # fraction of the spectrum (0 = left edge, 1 = right edge)
-    mixed_sign: bool = False  # auto phase allows negative peaks (JMOD/APT, DEPT)
+    mixed_sign: bool = False  # auto phase allows negative peaks (JMOD/APT, DEPT, INEPT)
     baseline: bool = False
     baseline_method: str = "smooth"  # "smooth" (follows rolling baselines) or "polynomial"
     baseline_flexibility: str = "normal"  # smooth curve: "stiff", "normal" or "flexible"
@@ -84,6 +96,7 @@ class Session:
         self.regions: list[Region] = []
         self.couplings: list[Coupling] = []
         self.reference_value = 1.0
+        self.topspin_reference = 0.0  # referencing found in TopSpin's parameters at load (ppm)
 
     @property
     def loaded(self) -> bool:
@@ -97,9 +110,51 @@ class Session:
         self.regions = []
         self.couplings = []
         self.reference_value = 1.0
+        self.topspin_reference = 0.0
+        self._start_from_topspin(path)
         self.settings.pivot = self._tallest_peak_fraction()
         self.settings.mixed_sign = is_mixed_sign_experiment(self.fid.pulse_program)
         return self.fid
+
+    def _start_from_topspin(self, path) -> None:
+        """Take the window function, line broadening and chemical-shift referencing from
+        TopSpin's processing parameters when the data were processed there; otherwise use the
+        defaults for the nucleus (``DEFAULT_LB_HZ``) and leave the spectrum unreferenced.
+
+        Students then start from what they see in TopSpin, and 31P, 19F and 29Si spectra, which
+        often have no internal reference peak, keep the facility's referencing.
+        """
+        s = self.settings
+        s.lb_hz = DEFAULT_LB_HZ.get(self.fid.nucleus, DEFAULT_LB_OTHER_HZ)
+        procs = read_procs_file(path)
+        if procs is None:
+            return
+        window = _TOPSPIN_WINDOWS.get(int(procs.get("WDW", 1) or 0))
+        if window is not None:
+            s.window = window
+        try:
+            lb = float(procs.get("LB", s.lb_hz))
+            gb = float(procs.get("GB", 0.0))
+            ssb = float(procs.get("SSB", s.ssb))
+            sf = float(procs.get("SF", 0.0))
+        except (TypeError, ValueError):
+            return
+        if window == "gaussian":
+            if lb < 0 and 0 < gb <= 1:  # TopSpin's GM needs negative LB and a GB fraction
+                s.lb_hz, s.gb = lb, gb
+            else:
+                s.window = "exponential"
+        elif window == "exponential":
+            if 0 <= lb <= 100:
+                s.lb_hz = lb
+        elif window in ("sine", "qsine"):
+            s.ssb = ssb if 0 <= ssb <= 16 else s.ssb
+        # TopSpin's referencing: SR = SF - BF1 (in Hz), the shift of 0 ppm from the base
+        # frequency. Data never referenced there have SF = BF1.
+        sr_hz = (sf - self.fid.bf_mhz) * 1e6 if sf > 0 else 0.0
+        if abs(sr_hz) > 0.01:
+            self.topspin_reference = -sr_hz / self.fid.bf_mhz
+            s.reference_shift = self.topspin_reference
 
     def snapshot(self) -> dict:
         """Everything a saved session records, as plain Python values.

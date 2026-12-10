@@ -1,0 +1,41 @@
+
+New TopShim run:
+
+version = topshim 4.4.0
+date = 2026-12-02
+time = 14:26:57.070
+command = topshim convcomp
+
+FINE SHIMMING
+
+Parameters:
+
+probe = Z163739_0983
+solvent = CDCl3
+shim nucleus = 2H
+nucleus optimised for = 1H
+o1p (from lock) = 7.24 ppm
+
+Results:
+
+
+1D Shimming:
+Iteration 1: FWHM Before= 5.1 Hz, Target= 0.2 Hz, After= 0.5 Hz
+Iteration 2: FWHM Before= 0.5 Hz, Target= 0.3 Hz, After= 0.3 Hz
+Shim succeeded
+
+Lineshape quality factor (1D spectrum, spinning) = 0.522
+
+shim changes: 
+Z	-206
+Z2	-127
+Z3	-57
+Z4	-562
+Z5	-259
+
+duration = 1 min 6 sec
+completed successfully
+finished Wed Dec  2 14:28:02 2026
+
+
+========================================================================

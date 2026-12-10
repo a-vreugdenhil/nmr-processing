@@ -5,7 +5,8 @@ Two methods:
 * ``auto_phase``: ACME (Automated phase Correction based on Minimization of Entropy) with a
   penalty for negative intensity. Best for ordinary spectra where all peaks should be positive.
   Reference: L. Chen et al., J. Magn. Reson. 158, 164-168 (2002).
-* ``auto_phase_mixed``: for spectra with positive *and* negative peaks (JMOD/APT, DEPT-135).
+* ``auto_phase_mixed``: for spectra with positive *and* negative peaks (JMOD/APT, DEPT-135,
+  INEPT).
   It minimises the total absolute real intensity, which is smallest when every line is in pure
   absorption whatever its sign, because dispersion components have long tails.
 """
@@ -79,11 +80,11 @@ def auto_phase(spectrum: Spectrum, gamma=20.0, p1_weight=0.5, p1_max=720.0, fit_
 
 
 # Pulse programs whose spectra normally contain negative peaks (Bruker names, case-insensitive).
-_MIXED_SIGN = re.compile(r"^(jmod|apt|dept)", re.IGNORECASE)
+_MIXED_SIGN = re.compile(r"^(jmod|apt|dept|inept)", re.IGNORECASE)
 
 
 def is_mixed_sign_experiment(pulse_program: str) -> bool:
-    """True for experiments (JMOD/APT, DEPT) whose peaks are expected to be both up and down."""
+    """True for experiments (JMOD/APT, DEPT, INEPT) whose peaks can point both up and down."""
     return bool(_MIXED_SIGN.match(pulse_program.strip()))
 
 
