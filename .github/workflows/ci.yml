@@ -1,5 +1,10 @@
 name: CI
-on: [push, pull_request]
+# Pull requests are tested once (not again for the push of their branch); pushes are tested only
+# on the long-lived branches, which is where merges land.
+on:
+  pull_request:
+  push:
+    branches: [main, "release/**"]
 jobs:
   test:
     strategy:
@@ -7,6 +12,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.10", "3.12"]
+        # GitHub's macOS machines are often in short supply: one Python version there is
+        # enough (Linux and Windows cover both). The installer build also tests on macOS.
+        exclude:
+          - os: macos-latest
+            python: "3.10"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

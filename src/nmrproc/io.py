@@ -68,6 +68,48 @@ def read_proc_params(path, procno: int = 1) -> dict:
     return pdic["procs"]
 
 
+def read_procs_file(path, procno: int = 1) -> dict | None:
+    """TopSpin's processing parameters (procs) only, without reading the processed spectrum.
+
+    Returns None when the data set has never been processed in TopSpin (no procs file) or the
+    file cannot be read, so callers can simply fall back to their own defaults.
+    """
+    procs = Path(path) / "pdata" / str(procno) / "procs"
+    if not procs.is_file():
+        return None
+    try:
+        return ng.bruker.read_jcamp(str(procs))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+
+def read_proc2s_file(path, procno: int = 1) -> dict | None:
+    """TopSpin's F1 processing parameters (proc2s) of a 2D data set, or None if absent."""
+    proc2s = Path(path) / "pdata" / str(procno) / "proc2s"
+    if not proc2s.is_file():
+        return None
+    try:
+        return ng.bruker.read_jcamp(str(proc2s))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+
+def topspin_reference_ppm(params: dict | None, bf_mhz: float) -> float:
+    """The referencing TopSpin applied to one dimension, as a ppm shift of our axis.
+
+    SR = SF - BF1 (Hz) is where TopSpin put 0 ppm; data never referenced there have SF = BF1
+    and give 0. Uses SR rather than OFFSET because OFFSET also moves with TopSpin's plot region.
+    """
+    if not params:
+        return 0.0
+    try:
+        sf = float(params.get("SF", 0.0))
+    except (TypeError, ValueError):
+        return 0.0
+    sr_hz = (sf - bf_mhz) * 1e6 if sf > 0 else 0.0
+    return -sr_hz / bf_mhz if abs(sr_hz) > 0.01 else 0.0
+
+
 def _read_pdata(pdata_dir):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)

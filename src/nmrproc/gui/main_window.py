@@ -330,7 +330,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.mixed_sign_check = QtWidgets.QCheckBox("Mixed-sign peaks (JMOD, APT, DEPT)")
         self.mixed_sign_check.setToolTip(
             "Auto phase allows peaks to point down as well as up. Ticked automatically for\n"
-            "JMOD, APT and DEPT experiments. The strongest peaks are made mostly positive;\n"
+            "JMOD, APT, DEPT and INEPT experiments. The strongest peaks are made mostly positive;\n"
             "use Flip 180° for the opposite convention.")
         self.mixed_sign_check.toggled.connect(self._on_mixed_sign)
         self.pivot_check = QtWidgets.QCheckBox("Click spectrum to set pivot")
@@ -797,7 +797,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _update_reference_label(self):
         shift = self.session.settings.reference_shift
-        if shift:
+        if shift and abs(shift - self.session.topspin_reference) < 1e-9:
+            self.reference_label.setText(f"Referenced as in TopSpin (axis shifted by "
+                                         f"{shift:+.4f} ppm). Clear to remove it.")
+        elif shift:
             self.reference_label.setText(f"Axis shifted by {shift:+.4f} ppm.")
         else:
             self.reference_label.setText("Not referenced: 0 ppm is the spectrometer's base "

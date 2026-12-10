@@ -627,7 +627,11 @@ class Window2D(QtWidgets.QMainWindow):
 
     def _update_reference_label(self):
         s = self.session
-        if s.reference_f2 or s.reference_f1:
+        if s.referenced_as_in_topspin:
+            self.reference_label.setText(f"Referenced as in TopSpin (axes shifted by "
+                                         f"{s.reference_f2:+.4f} ppm F2, {s.reference_f1:+.3f} "
+                                         "ppm F1). Clear to remove it.")
+        elif s.reference_f2 or s.reference_f1:
             self.reference_label.setText(f"Axes shifted by {s.reference_f2:+.4f} ppm (F2) and "
                                          f"{s.reference_f1:+.3f} ppm (F1).")
         else:
