@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PeakList>
+  <PeakList1D>
+    <PeakList1DHeader creator="nmr" date="2026-12-02T15:12:51.036-05:00" expNo="11" name="sample" owner="" procNo="1" source="C:/Bruker/TopSpin4.4.0/data/user/nmr">
+      <PeakPickDetails>F1=51.404289ppm, F2=-151.404297ppm, MI=5.00cm, MAXI=10000.00cm, PC=1.000
+      </PeakPickDetails>
+    </PeakList1DHeader>
+    <Peak1D F1="-1.248951" intensity="1.500000e+01" type="0"/>
+  </PeakList1D>
+</PeakList>

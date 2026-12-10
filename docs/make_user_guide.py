@@ -60,8 +60,10 @@ SECTIONS = [
      "CH<sub>3</sub> up). <b>Flip 180°</b> turns the spectrum upside down if you want the "
      "opposite convention.")),
     ("3. Reference and pick peaks",
-     ("In the Analyze tab, first click <b>Set reference: click a peak</b>, click your reference "
-     "signal (for example TMS or the solvent) and choose or type its shift. Then tick <b>Show "
+     ("If the data were referenced in TopSpin, the spectrum opens referenced the same way (the "
+     "Analyze tab says so); otherwise click <b>Set reference: click a peak</b>, click your "
+     "reference signal (for example TMS or the solvent) and choose or type its shift. Then tick "
+     "<b>Show "
      "peak labels</b> to label peaks with their shifts in ppm. Raise the <b>Signal-to-noise "
      "threshold</b> to hide noise and small peaks, or lower it to label weaker ones. "
      "<b>File > Export peak list (CSV)</b> saves the list for a spreadsheet.")),

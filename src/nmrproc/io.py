@@ -67,6 +67,21 @@ def read_proc_params(path, procno: int = 1) -> dict:
     return pdic["procs"]
 
 
+def read_procs_file(path, procno: int = 1) -> dict | None:
+    """TopSpin's processing parameters (procs) only, without reading the processed spectrum.
+
+    Returns None when the data set has never been processed in TopSpin (no procs file) or the
+    file cannot be read, so callers can simply fall back to their own defaults.
+    """
+    procs = Path(path) / "pdata" / str(procno) / "procs"
+    if not procs.is_file():
+        return None
+    try:
+        return ng.bruker.read_jcamp(str(procs))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return None
+
+
 def _read_pdata(pdata_dir):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)

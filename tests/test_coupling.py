@@ -104,6 +104,7 @@ def test_real_anomeric_doublets(start, end, j_low, j_high):
 
     session = Session()
     session.load(GLYCAN)
+    session.clear_reference()  # TopSpin referenced it; the ranges above are unreferenced ppm
     session.auto_phase()
     result = analyse_multiplet(session.spectrum(), start, end)
     assert result.name == "doublet (d)"
