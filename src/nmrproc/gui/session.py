@@ -6,13 +6,13 @@ from pathlib import Path
 
 import numpy as np
 
-from nmrproc.baseline import correct_baseline
+from nmrproc.baseline import FLEXIBILITY_CHOICES, correct_baseline
 from nmrproc.coupling import Coupling
 from nmrproc.data import FID, Spectrum
 from nmrproc.integration import Integral, find_integral_regions, integrate, normalize_integrals
 from nmrproc.io import load_fid_1d
 from nmrproc.peaks import Peak, pick_peaks
-from nmrproc.phasing import auto_phase, auto_phase_mixed, is_mixed_sign_experiment
+from nmrproc.phasing import auto_phase_checked, is_mixed_sign_experiment
 from nmrproc.processing import default_si, process_1d, set_reference
 
 ZERO_FILL_CHOICES = (1, 2, 4, 8)  # multiples of the next power of two above the FID length
@@ -54,7 +54,9 @@ class Settings:
     pivot: float = 0.0  # fraction of the spectrum (0 = left edge, 1 = right edge)
     mixed_sign: bool = False  # auto phase allows negative peaks (JMOD/APT, DEPT)
     baseline: bool = False
-    baseline_order: int = 5
+    baseline_method: str = "smooth"  # "smooth" (follows rolling baselines) or "polynomial"
+    baseline_flexibility: str = "normal"  # smooth curve: "stiff", "normal" or "flexible"
+    baseline_order: int = 5  # polynomial only
     reference_shift: float = 0.0  # ppm added to the axis by referencing
     show_peaks: bool = True
     peak_snr: float = 6.0
@@ -144,7 +146,8 @@ class Session:
         s = self.settings
         spec = self._process(s.p0, s.p1, s.pivot)
         if s.baseline:
-            spec = correct_baseline(spec, order=s.baseline_order)
+            spec = correct_baseline(spec, method=s.baseline_method, order=s.baseline_order,
+                                    flexibility=FLEXIBILITY_CHOICES[s.baseline_flexibility])
         if s.reference_shift:
             spec = set_reference(spec, 0.0, s.reference_shift)
         return spec
@@ -169,10 +172,10 @@ class Session:
         """Set the phase automatically, keeping the current pivot.
 
         Uses the mixed-sign method when ``settings.mixed_sign`` is on (JMOD/APT, DEPT), otherwise
-        the entropy (ACME) method.
+        the entropy (ACME) method, each checked against the individual peak groups (see
+        ``phasing.auto_phase_checked``), which rescues spectra with a large broad background.
         """
-        method = auto_phase_mixed if self.settings.mixed_sign else auto_phase
-        p0, p1 = method(self._unphased())
+        p0, p1 = auto_phase_checked(self._unphased(), mixed_sign=self.settings.mixed_sign)
         s = self.settings
         s.p1 = p1
         s.p0 = wrap_angle(p0 + p1 * s.pivot)

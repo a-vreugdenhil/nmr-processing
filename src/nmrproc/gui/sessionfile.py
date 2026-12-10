@@ -12,6 +12,7 @@ from dataclasses import fields
 from importlib import metadata
 from pathlib import Path
 
+from nmrproc.baseline import FLEXIBILITY_CHOICES, METHODS
 from nmrproc.coupling import Coupling
 from nmrproc.gui.session import ZERO_FILL_CHOICES, Region, Session, Settings
 from nmrproc.processing import WINDOWS
@@ -112,9 +113,20 @@ def _number(value, name, low=None, high=None, integer=False):
     return int(value) if integer else float(value)
 
 
+# Allowed values of the settings that are words.
+_CHOICES = {"window": WINDOWS, "baseline_method": METHODS,
+            "baseline_flexibility": tuple(FLEXIBILITY_CHOICES)}
+
+
 def _checked_settings(saved: dict) -> Settings:
-    """Settings from a saved dict: missing keys keep their defaults, unknown keys are ignored."""
+    """Settings from a saved dict: missing keys keep their defaults, unknown keys are ignored.
+
+    Files from before the smooth baseline existed have no ``baseline_method``; they used the
+    polynomial, so they reopen with it and give exactly the spectrum that was saved.
+    """
     settings = Settings()
+    if "baseline_method" not in saved:
+        settings.baseline_method = "polynomial"
     for field in fields(Settings):
         if field.name not in saved:
             continue
@@ -124,9 +136,12 @@ def _checked_settings(saved: dict) -> Settings:
                 raise SessionFileError(f"The session file has an invalid value for "
                                        f"'{field.name}'.")
         elif isinstance(default, str):
-            if value not in WINDOWS:
-                raise SessionFileError(f"The session file uses an unknown window function "
-                                       f"'{value}'.")
+            if value not in _CHOICES.get(field.name, ()):
+                if field.name == "window":
+                    raise SessionFileError(f"The session file uses an unknown window function "
+                                           f"'{value}'.")
+                raise SessionFileError(f"The session file has an invalid value for "
+                                       f"'{field.name}'.")
         elif isinstance(default, int):
             value = _number(value, field.name, integer=True)
         else:
