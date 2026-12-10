@@ -15,6 +15,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from nmrproc import __version__
 from nmrproc.export import cross_peaks_to_csv
+from nmrproc.gui.image_export import CM_PER_INCH, ExportImageDialog, ImageOptions, save_figure_image
 from nmrproc.gui.session2d import (
     LEVEL_FACTOR,
     SIZE_CHOICES,
@@ -51,10 +52,18 @@ MODE_HINTS = {
 PEAK_COLOUR = "#111111"
 SELECTED_COLOUR = "#e67e00"
 MAX_PEAK_LABELS = 200
+CROSSHAIR_COLOUR = "#808080"
+CROSSHAIR_KEY = "X"
+# A 2D plot is closer to square than a 1D spectrum: 17 cm wide (a journal column) by 15 cm.
+DEFAULT_2D_IMAGE = ImageOptions(width_in=17.0 / CM_PER_INCH, height_in=15.0 / CM_PER_INCH)
 
 
 class Window2D(QtWidgets.QMainWindow):
     """A window showing one 2D data set. Raises if the folder cannot be loaded."""
+
+    # Whether the crosshair starts switched on: the last choice made in any 2D window while the
+    # program is running (off when it starts). A saved session's own choice wins over this.
+    crosshair_default = False
 
     def __init__(self, path, parent=None, session_data=None, session_path=None):
         super().__init__(parent)
@@ -67,7 +76,11 @@ class Window2D(QtWidgets.QMainWindow):
         self._spectrum = None
         self._contours = []
         self._peak_artists = []
+        self._trace_lines = []
         self._mode = MODE_NONE
+        self._image_options = None  # last choices in Export image (format, dpi, size)
+        self._cross_position = None  # (F2 ppm, F1 ppm) of the crosshair, None when not shown
+        self._cross_background = None  # the plot without the crosshair, for fast redrawing
         self._last_dir = str(Path(path).parent.parent)
         self._save_dir = str(Path(session_path).parent) if session_path else self._last_dir
         self._session_path = Path(session_path) if session_path else None
@@ -115,6 +128,8 @@ class Window2D(QtWidgets.QMainWindow):
                 check.blockSignals(True)
                 check.setChecked(display[key])
                 check.blockSignals(False)
+        if "crosshair" in display:
+            self.crosshair_check.setChecked(display["crosshair"])
         for dim, entry in display.get("traces", {}).items():
             choice = resolve_trace(entry, session_path) if session_path else None
             combo = self.trace_combos[dim]
@@ -152,12 +167,13 @@ class Window2D(QtWidgets.QMainWindow):
         file_menu.addAction(self.save_as_action)
         file_menu.addSeparator()
         file_menu.addAction(self.export_peaks_action)
-        save_image = QtGui.QAction("Save &image...", self)
-        save_image.triggered.connect(lambda _c=False: self.toolbar.save_figure())
+        self.export_image_action = QtGui.QAction("Export &image (TIFF, PNG, PDF, SVG)...", self)
+        self.export_image_action.setShortcut(QtGui.QKeySequence("Ctrl+E"))
+        self.export_image_action.triggered.connect(lambda _c=False: self.export_image())
         close = QtGui.QAction("&Close window", self)
         close.setShortcut(QtGui.QKeySequence.StandardKey.Close)
         close.triggered.connect(lambda _c=False: self.close())
-        file_menu.addAction(save_image)
+        file_menu.addAction(self.export_image_action)
         file_menu.addSeparator()
         file_menu.addAction(close)
 
@@ -187,6 +203,14 @@ class Window2D(QtWidgets.QMainWindow):
         self.ax.callbacks.connect("ylim_changed", self._on_view_changed)
         self.canvas.mpl_connect("motion_notify_event", self._on_motion)
         self.canvas.mpl_connect("button_press_event", self._on_press)
+        self.canvas.mpl_connect("draw_event", self._on_draw)
+        self.canvas.mpl_connect("figure_leave_event", lambda _event: self._hide_crosshair())
+        # Crosshair: through the contour plot, and on through the spectra along the axes.
+        # 'animated' lines are left out of ordinary redraws and drawn on top by _show_crosshair.
+        style = {"color": CROSSHAIR_COLOUR, "linewidth": 0.7, "animated": True,
+                 "visible": False}
+        self._cross_lines = (self.ax.axvline(0.0, **style), self.ax_top.axvline(0.0, **style),
+                             self.ax.axhline(0.0, **style), self.ax_side.axhline(0.0, **style))
         self.mode_label = QtWidgets.QLabel("")
         self.mode_label.setWordWrap(True)
         self.mode_label.setStyleSheet("background: #fff3c4; border: 1px solid #e0c36a; "
@@ -399,10 +423,21 @@ class Window2D(QtWidgets.QMainWindow):
         self.reference_label.setWordWrap(True)
         self.full_view_button = QtWidgets.QPushButton("Show full spectrum")
         self.full_view_button.clicked.connect(lambda: self.refresh(reset_view=True))
+        self.crosshair_check = QtWidgets.QCheckBox(f"Crosshair ({CROSSHAIR_KEY})")
+        self.crosshair_check.setToolTip(
+            "Lines from the mouse pointer across to the spectra along the top and side,\n"
+            "to see at a glance which peaks a cross peak correlates.\n"
+            f"Press {CROSSHAIR_KEY} to switch it on or off. It is never included in exported "
+            "images.")
+        self.crosshair_check.setChecked(Window2D.crosshair_default)
+        self.crosshair_check.toggled.connect(self._on_crosshair)
+        QtGui.QShortcut(QtGui.QKeySequence(CROSSHAIR_KEY), self,
+                        activated=self.crosshair_check.toggle)
         v.addWidget(self.reference_button)
         v.addWidget(self.clear_reference_button)
         v.addWidget(self.reference_label)
         v.addWidget(self.full_view_button)
+        v.addWidget(self.crosshair_check)
         col.addWidget(ref_box)
         col.addStretch(1)
 
@@ -647,7 +682,10 @@ class Window2D(QtWidgets.QMainWindow):
 
     def _on_motion(self, event):
         if event.inaxes is not self.ax or self._spectrum is None:
+            self._hide_crosshair()
             return
+        if self.crosshair_check.isChecked():
+            self._show_crosshair(event.xdata, event.ydata)
         spec = self._spectrum
         i = int(np.argmin(np.abs(spec.ppm_f1 - event.ydata)))
         j = int(np.argmin(np.abs(spec.ppm_f2 - event.xdata)))
@@ -663,6 +701,55 @@ class Window2D(QtWidgets.QMainWindow):
             self.reference_at(event.xdata, event.ydata)
         elif self._mode == MODE_ADD_PEAK:
             self.add_peak_at(event.xdata, event.ydata)
+
+    # ---- crosshair ----------------------------------------------------------------------------
+
+    def _on_crosshair(self, checked):
+        Window2D.crosshair_default = checked
+        if not checked:
+            self._hide_crosshair()
+
+    @property
+    def crosshair_shown(self) -> bool:
+        return self._cross_position is not None
+
+    def _on_draw(self, _event):
+        """After every full redraw: keep the new picture, then put the crosshair back on top."""
+        if self.canvas.is_saving():
+            return  # writing an image file, not drawing on screen
+        self._cross_background = self.canvas.copy_from_bbox(self.figure.bbox)
+        if self._cross_position is not None:
+            self._draw_crosshair_lines()
+
+    def _draw_crosshair_lines(self):
+        x, y = self._cross_position
+        vertical, vertical_top, horizontal, horizontal_side = self._cross_lines
+        for line in (vertical, vertical_top):
+            line.set_xdata([x, x])
+        for line in (horizontal, horizontal_side):
+            line.set_ydata([y, y])
+        for line in self._cross_lines:
+            line.set_visible(True)
+            self.figure.draw_artist(line)
+
+    def _show_crosshair(self, ppm_f2, ppm_f1):
+        """Move the crosshair, redrawing only the lines (the contours are not redrawn)."""
+        self._cross_position = (float(ppm_f2), float(ppm_f1))
+        if self._cross_background is None:
+            return  # not drawn yet; the first full redraw shows it
+        self.canvas.restore_region(self._cross_background)
+        self._draw_crosshair_lines()
+        self.canvas.blit(self.figure.bbox)
+
+    def _hide_crosshair(self):
+        if self._cross_position is None:
+            return
+        self._cross_position = None
+        for line in self._cross_lines:
+            line.set_visible(False)
+        if self._cross_background is not None:
+            self.canvas.restore_region(self._cross_background)
+            self.canvas.blit(self.figure.bbox)
 
     # ---- drawing ------------------------------------------------------------------------------
 
@@ -748,9 +835,10 @@ class Window2D(QtWidgets.QMainWindow):
         if self._spectrum is None:
             return
         xlim, ylim = self.ax.get_xlim(), self.ax.get_ylim()
+        for line in self._trace_lines:  # the crosshair lines on these axes stay
+            line.remove()
+        self._trace_lines = []
         for dim, trace_ax in (("f2", self.ax_top), ("f1", self.ax_side)):
-            for line in list(trace_ax.lines):
-                line.remove()
             data = self.trace_data(dim)
             if data is None:
                 continue
@@ -763,11 +851,13 @@ class Window2D(QtWidgets.QMainWindow):
             span = (top - bottom) or 1.0
             limits = (bottom - 0.05 * span, top + 0.05 * span)
             if dim == "f2":
-                trace_ax.plot(ppm, values, color=TRACE_COLOUR, linewidth=0.7)
+                self._trace_lines += trace_ax.plot(ppm, values, color=TRACE_COLOUR,
+                                                   linewidth=0.7)
                 trace_ax.set_ylim(*limits)
                 trace_ax.set_xlim(xlim, emit=False)
             else:  # drawn sideways, peaks pointing left (towards the outside)
-                trace_ax.plot(values, ppm, color=TRACE_COLOUR, linewidth=0.7)
+                self._trace_lines += trace_ax.plot(values, ppm, color=TRACE_COLOUR,
+                                                   linewidth=0.7)
                 trace_ax.set_xlim(limits[1], limits[0])
                 trace_ax.set_ylim(ylim, emit=False)
 
@@ -891,6 +981,34 @@ class Window2D(QtWidgets.QMainWindow):
         self.statusBar().showMessage(f"Exported {len(peaks)} cross peaks to {path}", 8000)
         return True
 
+    def export_image(self, path=None, options=None) -> bool:
+        """Save the plot (contours and axis spectra, as zoomed) as TIFF, PNG, PDF or SVG.
+
+        The crosshair is never included. With ``path`` and ``options`` given nothing is asked
+        (used by tests).
+        """
+        if self._spectrum is None:
+            return False
+        if options is None:
+            dialog = ExportImageDialog(self, self._image_options or DEFAULT_2D_IMAGE)
+            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return False
+            options = dialog.options()
+        if path is None:
+            path = self._ask_save_path("Export image", f"{self._default_stem()}.{options.fmt}",
+                                       ExportImageDialog.file_filter(options.fmt))
+            if not path:
+                return False
+        self._hide_crosshair()
+        try:
+            written = save_figure_image(self.figure, path, options)
+        except (OSError, ValueError, ImportError) as exc:
+            QtWidgets.QMessageBox.critical(self, "Could not save image", f"{path}\n\n{exc}")
+            return False
+        self._image_options = options
+        self.statusBar().showMessage(f"Saved the image to {written}", 8000)
+        return True
+
     # ---- sessions ------------------------------------------------------------------------------
 
     def _default_stem(self) -> str:
@@ -917,6 +1035,7 @@ class Window2D(QtWidgets.QMainWindow):
             "view": {"xlim": [float(v) for v in self.ax.get_xlim()],
                      "ylim": [float(v) for v in self.ax.get_ylim()]},
             "traces": traces,
+            "crosshair": self.crosshair_check.isChecked(),
         }
 
     def _is_dirty(self) -> bool:
