@@ -11,7 +11,13 @@ from pathlib import Path
 import numpy as np
 
 from nmrproc.data import FID2D, Spectrum, Spectrum2D
-from nmrproc.io import dimensions, load_fid_2d
+from nmrproc.io import (
+    dimensions,
+    load_fid_2d,
+    read_proc2s_file,
+    read_procs_file,
+    topspin_reference_ppm,
+)
 from nmrproc.peaks2d import Peak2D, peak_near, pick_peaks_2d
 from nmrproc.processing2d import (
     Settings2D,
@@ -74,6 +80,8 @@ class Session2D:
         self.settings: Settings2D | None = None
         self.reference_f1 = 0.0  # ppm added to the F1 axis by referencing
         self.reference_f2 = 0.0
+        self.topspin_reference_f1 = 0.0  # TopSpin's referencing found at load
+        self.topspin_reference_f2 = 0.0
         self._cache_key = None
         self._cached: Spectrum2D | None = None
         self._traces: dict[str, Spectrum] = {}
@@ -101,11 +109,21 @@ class Session2D:
         settings = default_settings(fid)
         self.fid, self.settings = fid, settings
         self.data_path = Path(path).resolve()
-        self.reference_f1 = self.reference_f2 = 0.0
+        # Start from TopSpin's referencing of each dimension, as the 1D window does.
+        self.topspin_reference_f2 = topspin_reference_ppm(read_procs_file(path), fid.f2.bf_mhz)
+        self.topspin_reference_f1 = topspin_reference_ppm(read_proc2s_file(path), fid.f1.bf_mhz)
+        self.reference_f2 = self.topspin_reference_f2
+        self.reference_f1 = self.topspin_reference_f1
         self._cache_key, self._cached, self._traces = None, None, {}
         self.peaks = []
         self.skip_diagonal = True
         return fid
+
+    @property
+    def referenced_as_in_topspin(self) -> bool:
+        return bool((self.topspin_reference_f2 or self.topspin_reference_f1)
+                    and abs(self.reference_f2 - self.topspin_reference_f2) < 1e-9
+                    and abs(self.reference_f1 - self.topspin_reference_f1) < 1e-9)
 
     # ---- processing ----------------------------------------------------------------------
 
@@ -274,13 +292,18 @@ class Session2D:
 
     def trace_1d(self, folder, dim: str):
         """(ppm, values) of a 1D spectrum to draw along an axis, auto-phased and baseline
-        corrected, with the 2D referencing of that dimension applied."""
+        corrected, with the 2D referencing of that dimension applied.
+
+        The 1D spectrum's own referencing (e.g. from TopSpin) is removed first: the trace must
+        follow the 2D axis, whatever either was referenced to, or it would not line up with the
+        contours (same sample and spectrometer, so the unreferenced axes agree)."""
         from nmrproc.gui.session import Session
 
         key = str(Path(folder).resolve())
         if key not in self._traces:
             session = Session()
             session.load(folder)
+            session.clear_reference()
             session.auto_phase()
             session.settings.baseline = True
             self._traces[key] = session.spectrum()

@@ -84,12 +84,21 @@ Bruker/TopSpin conventions (all validated against TopSpin output):
   (0..1); pivot is a 0-1 fraction. Sign is opposite to naive nmrglue `ps`.
 - ppm axis left edge = `(O1 + SW/2)/BF1` (equals procs `OFFSET`). Unreferenced
   0 ppm is at `BF1`.
+- On load (`Session._start_from_topspin`, from `pdata/1/procs` via `io.read_procs_file`):
+  window (WDW 0-4), LB, GB (Gaussian only if LB < 0 and 0 < GB <= 1, else exponential), SSB,
+  and the referencing: SR = (SF - BF1) x 1e6 Hz, reference_shift = -SR/BF1 ppm (same as
+  OFFSET minus our left edge on every test set; SR used because OFFSET moves with TopSpin's
+  plot region). `Session.topspin_reference` keeps it; the Analyze tab says "Referenced as in
+  TopSpin"; Clear returns to unreferenced. Without procs: LB 0.3 Hz for 1H, 1 Hz for every
+  other nucleus (`DEFAULT_LB_HZ`), unreferenced. Session files keep their own saved
+  reference. Facility data (Dec 2026): 1H LB 0.3, 13C/31P/29Si LB 1, 19F LB 0.3; only 2 of 13
+  1D sets referenced in TopSpin (glycan 1H -0.078, silanol 1H -0.211 ppm = C6D6 at 7.16).
 - Gaussian = TopSpin `GM`: negative LB plus GB fraction. Sine/qsine: start =
   `pi/ssb` if `ssb >= 2` else 0. Default zero-fill = 2x next power of two.
 - Auto-phase: ACME + negative-penalty (gamma=20, p1_weight=0.5, p1_max=720),
   pivot on tallest peak.
 - Mixed-sign auto-phase (`Settings.mixed_sign`, switched on at load when PULPROG starts with
-  `jmod`, `apt` or `dept`; GUI box "Mixed-sign peaks"): minimise sum |Re|, multi-start p1
+  `jmod`, `apt`, `dept` or `inept`; GUI box "Mixed-sign peaks"): minimise sum |Re|, multi-start p1
   (0, +/-180, +/-360) on a copy thinned to ~16k points, then polish on the full spectrum; sign
   chosen so strong peaks are mostly positive (JMOD: CH/CH3 up, C/CH2 and CDCl3 down, as TopSpin).
   JMOD corr vs TopSpin 0.9992 and stable across LB/SI. On ordinary spectra it also works but
@@ -155,7 +164,15 @@ starts; integral edges are draggable; peak picking has a pixel tolerance.
   Phase controls (F2 and F1, PHC0/PHC1 at the left/top edge) appear only for phase-sensitive
   data; "Auto phase F2" uses `auto_phase_f2`. Symmetrize appears only for homonuclear data.
 - Referencing: click mode picks the strongest point within 6 points of the click, a dialog
-  asks for the true F2 and F1 shifts; the view moves with the axes.
+  asks for the true F2 and F1 shifts; the view moves with the axes. On load the 2D axes start
+  from TopSpin's referencing of each dimension (`io.topspin_reference_ppm`: SR = SF - BF1
+  from procs and proc2s), as the 1D window does; "Referenced as in TopSpin" in the panel,
+  Clear returns to unreferenced; 2D session files keep their own saved reference. Glycan
+  COSY: -0.0784 ppm in both dimensions; HSQC: not referenced in TopSpin.
+- 1D traces along the axes (`Session2D.trace_1d`) drop the 1D spectrum's own referencing and
+  take the 2D axis's, so they always line up with the contours (same sample and
+  spectrometer, so the unreferenced axes agree; checked to within ~2-4 Hz, about one 2D
+  point).
 - Cross peaks: "Pick peaks in view" picks all local maxima above the lowest contour level in
   the visible region (negative ones too if negative contours are shown), replacing peaks
   already picked there. Neighbourhood: 20 Hz in F2; in F1 max(20 Hz, 2 x acquired resolution
@@ -284,7 +301,7 @@ Per change (Windows cmd; **use double quotes** in commit messages):
 4. `pytest -ra` and `ruff check .`
 5. `git add -A`, `git commit -m "Message"`, `git push -u origin feature/short-name`
 6. GitHub -> Pull requests tab (or the yellow "Compare & pull request"
-   banner) -> create PR -> wait for all six CI checks to be green -> merge
+   banner) -> create PR -> wait for the five CI checks to be green -> merge
 7. Locally: `git checkout main`, `git pull`, `git branch -d feature/short-name`,
    `git fetch --prune`
 
@@ -292,18 +309,27 @@ If `git commit` says "nothing to commit", the files were probably extracted
 to the wrong folder.
 
 **Branches (since beta 1):** `main` = development (2D work). `release/0.1` = the stable 1D line
-the beta testers use; it only receives 1D fixes. Tag `beta-0.1.0b1` marks the code of the first
-beta installers (tag names starting with `v` would trigger a public GitHub Release, so testers'
+the beta testers use; it only receives 1D fixes. Tags `beta-0.1.0b1` and `beta-0.1.0b2` mark the code of the beta
+installers (tag names starting with `v` would trigger a public GitHub Release, so testers'
 builds use `beta-...` tags and Actions -> "Run workflow" on the chosen branch).
 For a tester fix: branch from `release/0.1` (`git checkout release/0.1`, `git pull`,
 `git checkout -b fix/name`), open the PR with **base `release/0.1`**, then open one PR from
 `release/0.1` into `main` so the 2D line gets the fix too. Say which branch delivered files
 belong on.
+PR checks: the CI runs when a PR is opened or updated, not when its base is changed; after
+changing the base (Edit next to the title), close and reopen the PR to start the checks. A PR
+that shows conflicts against `main` for a change made on `release/0.1` (or vice versa) almost
+always has the wrong base: change the base, never "Resolve conflicts". Mistakes seen so far
+(easy to fix): forgetting `git checkout -b` before committing (fix: `git checkout -b <name>`,
+then `git branch -f <base> origin/<base>`), and the PR base defaulting to `main`.
 
-CI (`.github/workflows/ci.yml`): `ruff check .` and `pytest -ra`; matrix of
-ubuntu/windows/macos x 3.10/3.12; 25 minute timeout; pytest
-`faulthandler_timeout=240`. Earlier "15 minute" failures were hangs; keep
-GUI tests offscreen.
+CI (`.github/workflows/ci.yml`): `ruff check .` and `pytest -ra`; ubuntu and windows x
+3.10/3.12 plus macos x 3.12 only (5 jobs); runs on pull requests, and on pushes only to `main`
+and `release/**` (so a PR is not tested twice); 25 minute timeout; pytest
+`faulthandler_timeout=240`; keep GUI tests offscreen. GitHub's macOS arm64 runners are often
+short (Dec 2026: jobs "not acquired by Runner ... capacity constraints", cancelled after 15
+min): that is not a test failure; rerun later, or merge when Linux and Windows pass (the
+installer build still runs `--self-test` on macOS).
 
 ## 9. Releases and installers
 
@@ -387,9 +413,11 @@ are untested until credentials exist; do a trial build first.
      150/300/600 dpi or custom, size in cm or inches (default 17 x 10 cm), plot only on white,
      TIFF LZW; the on-screen figure is resized only while writing). Same in the 2D window
      later (on main).
-   - Referencing from TopSpin on load (SR/OFFSET); more standard references (19F: CFCl3 0,
-     C6F6 -164.9, TFA -76.55, PhCF3 -63.72; 29Si: TMS 0); per-nucleus processing defaults
-     (TopSpin's LB/WDW when present, else ~1-2 Hz for 13C, 29Si, 31P); INEPT (`inept*`) as
-     mixed-sign.
-   - Test on real 13C{1H}, DEPT-135, 19F{1H} and 29Si data (to be collected, anonymized).
+   - ~~Referencing from TopSpin on load; 19F/29Si standard references; per-nucleus processing
+     defaults; INEPT as mixed-sign~~ (done Dec 2026; see section 4).
+   - ~~Test on real 13C{1H}, 19F{1H} and 29Si data~~ (done 8 Dec: auto-phase agrees with
+     TopSpin). Still wanted: DEPT-135, and a 29Si spectrum with the glass/probe hump.
+   - ~~When merging `release/0.1` into `main`: align the 2D window's 1D traces with the new
+     1D referencing~~ (done: 2D axes start from TopSpin's referencing; traces follow the 2D
+     axes).
    - Wishlist after beta 2: multiple 1D windows; Nanalysis benchtop JCAMP-DX FIDs.

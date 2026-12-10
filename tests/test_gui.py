@@ -797,6 +797,9 @@ def glycan(window, qapp):
     if not GLYCAN.exists():
         pytest.skip("glycan data not present")
     assert window.load_path(GLYCAN)
+    # The glycan 1H was referenced in TopSpin (-0.078 ppm); these tests use the line positions
+    # of the unreferenced spectrum, so remove that referencing first.
+    window.clear_reference_button.click()
     window.auto_phase_button.click()
     qapp.processEvents()
     return window
