@@ -51,12 +51,13 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | `coupling.py` | `Coupling`, `Multiplet`, `nearest_line`, `multiplet_lines`, `analyse_multiplet` (d/t/q/quint/sext/sept and dd), `hz_per_point` |
 | `export.py` | `peaks_to_csv`, `integrals_to_csv`, `couplings_to_csv`, `spectrum_to_csv` (columns `ppm,intensity`) |
 | `anonymize.py` | strips names from TopSpin headers and audit trails (test data only) |
-| `gui/app.py` | `main`; accepts a data folder or a `.nmrproc` file as argument; macOS Finder file-open events; `--self-test FOLDER` (used by the release workflow) |
+| `gui/app.py` | `main`; accepts a data folder or a `.nmrproc` file as argument; macOS Finder file-open events; `--self-test FOLDER` (used by the release workflow; also writes every image format) |
 | `gui/support.py` | version details, GitHub links, error log (`nmrproc.log` in the per-user app data folder), crash dialog |
 | `gui/main_window.py` | `MainWindow`: tabs, interaction modes, sessions, exports |
 | `gui/session.py` | `Settings`, `Region`, `Session`, `COMMON_REFERENCES`, `snapshot()` for unsaved-change tracking |
 | `gui/sessionfile.py` | `save_session`, `read_session_file`, `resolve_data_path`, `apply_session_data`, `SessionFileError` |
 | `gui/widgets.py` | `SliderSpin` |
+| `gui/image_export.py` | `ImageOptions`, `save_figure_image`, `ExportImageDialog`, `FORMATS` |
 
 Run: `python -m nmrproc [folder-or-session]`.
 
@@ -284,11 +285,16 @@ are untested until credentials exist; do a trial build first.
    release-0.1 list agreed 30 Nov - 2 Dec:**
    - ~~19F rolling baseline gave negative, variable integrals~~ (done: smooth baseline and
      checked auto-phase).
-   - PDF (and probably SVG/EPS/TIFF) save fails in the installed app: "No module named
-     matplotlib.backends.backend_pdf" (PyInstaller only bundles the qtagg backend). Add the
-     writer backends as hidden imports and make `--self-test` write PDF and TIFF.
-   - File > Export image... (TIFF/PNG/PDF/SVG; 150/300/600 dpi or custom; size in cm or
-     inches; TIFF with LZW). Same in the 2D window later (main).
+   - ~~PDF save fails in the installed app~~ (done: "No module named
+     matplotlib.backends.backend_pdf"; SVG and EPS were missing too, TIFF/PNG worked.
+     PyInstaller only bundled the qtagg backend. The pdf/svg/ps/agg backends and PIL TIFF/PNG
+     plugins are now hidden imports in `packaging/nmrproc.spec`; a test checks the recipe, and
+     `--self-test` writes TIFF, PNG, PDF and SVG, exit code 5 if any fails. Reproduced and
+     verified with a local Linux PyInstaller build.)
+   - ~~File > Export image...~~ (done: `gui/image_export.py`, Ctrl+E; TIFF/PNG/PDF/SVG,
+     150/300/600 dpi or custom, size in cm or inches (default 17 x 10 cm), plot only on white,
+     TIFF LZW; the on-screen figure is resized only while writing). Same in the 2D window
+     later (on main).
    - Referencing from TopSpin on load (SR/OFFSET); more standard references (19F: CFCl3 0,
      C6F6 -164.9, TFA -76.55, PhCF3 -63.72; 29Si: TMS 0); per-nucleus processing defaults
      (TopSpin's LB/WDW when present, else ~1-2 Hz for 13C, 29Si, 31P); INEPT (`inept*`) as
