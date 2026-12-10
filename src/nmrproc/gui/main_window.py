@@ -36,6 +36,15 @@ WINDOW_CHOICES = (  # (menu text, session name)
     ("Sine bell", "sine"),
     ("Squared sine bell", "qsine"),
 )
+BASELINE_METHOD_CHOICES = (  # (menu text, session name)
+    ("Smooth curve", "smooth"),
+    ("Polynomial", "polynomial"),
+)
+FLEXIBILITY_CHOICES_TEXT = (
+    ("Stiff", "stiff"),
+    ("Normal", "normal"),
+    ("Flexible", "flexible"),
+)
 WINDOW_HELP = {
     "none": "No weighting: maximum resolution but the most noise and truncation ripples.",
     "exponential": "Smooths noise at the cost of wider peaks. The usual choice, especially for "
@@ -89,6 +98,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._session_path = None  # the session file in use, if any
         self._saved_snapshot = None  # what the session looked like when last loaded or saved
         self._windows_2d = []  # open 2D windows (kept here so they are not garbage collected)
+        self._image_options = None  # last choices in Export image (format, dpi, size)
         self.setWindowTitle(f"nmrproc {__version__}")
         self.resize(1250, 760)
         self.setAcceptDrops(True)
@@ -129,10 +139,12 @@ class MainWindow(QtWidgets.QMainWindow):
                                               self.export_integrals)
         self.export_couplings_action = action("Export &J couplings (CSV)...",
                                               self.export_couplings)
+        self.export_image_action = action("Export &image (TIFF, PNG, PDF, SVG)...",
+                                          self.export_image, QtGui.QKeySequence("Ctrl+E"))
         quit_action = action("&Quit", self.close, QtGui.QKeySequence.StandardKey.Quit)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
                      self.export_peaks_action, self.export_integrals_action,
-                     self.export_couplings_action):
+                     self.export_couplings_action, self.export_image_action):
             item.setEnabled(False)
         file_menu.addAction(self.open_action)
         file_menu.addAction(self.open_session_action)
@@ -144,6 +156,7 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addAction(self.export_peaks_action)
         file_menu.addAction(self.export_integrals_action)
         file_menu.addAction(self.export_couplings_action)
+        file_menu.addAction(self.export_image_action)
         file_menu.addSeparator()
         file_menu.addAction(quit_action)
 
@@ -336,11 +349,29 @@ class MainWindow(QtWidgets.QMainWindow):
         form = QtWidgets.QFormLayout(base_box)
         self.baseline_check = QtWidgets.QCheckBox("Correct baseline")
         self.baseline_check.toggled.connect(self._on_baseline)
+        self.baseline_method_combo = QtWidgets.QComboBox()
+        for text, name in BASELINE_METHOD_CHOICES:
+            self.baseline_method_combo.addItem(text, name)
+        self.baseline_method_combo.setToolTip(
+            "Smooth curve: follows rolling baselines and broad background humps (e.g. 19F).\n"
+            "Polynomial: one polynomial across the whole spectrum.")
+        self.baseline_method_combo.currentIndexChanged.connect(self._on_baseline_method)
+        self.flexibility_combo = QtWidgets.QComboBox()
+        for text, name in FLEXIBILITY_CHOICES_TEXT:
+            self.flexibility_combo.addItem(text, name)
+        self.flexibility_combo.setToolTip(
+            "How closely the smooth curve follows the baseline. Use Flexible for sharp bends\n"
+            "in the baseline, Stiff if it starts to follow broad peaks.")
+        self.flexibility_combo.currentIndexChanged.connect(self._on_baseline_flexibility)
         self.order_spin = QtWidgets.QSpinBox()
         self.order_spin.setRange(1, 12)
         self.order_spin.valueChanged.connect(self._on_baseline_order)
+        self.flexibility_label = QtWidgets.QLabel("Flexibility")
+        self.order_label = QtWidgets.QLabel("Polynomial order")
         form.addRow(self.baseline_check)
-        form.addRow("Polynomial order", self.order_spin)
+        form.addRow("Method", self.baseline_method_combo)
+        form.addRow(self.flexibility_label, self.flexibility_combo)
+        form.addRow(self.order_label, self.order_spin)
         col.addWidget(base_box)
 
         view_box = QtWidgets.QGroupBox("View")
@@ -1185,6 +1216,34 @@ class MainWindow(QtWidgets.QMainWindow):
         self.statusBar().showMessage(f"Saved {message} to {path}")
         return True
 
+    def export_image(self, path=None, options=None) -> bool:
+        """Save the plot as TIFF, PNG, PDF or SVG at a chosen size and resolution.
+
+        With ``path`` and ``options`` given nothing is asked (used by tests and --self-test).
+        """
+        from nmrproc.gui.image_export import ExportImageDialog, save_figure_image
+
+        if self._spectrum is None:
+            return False
+        if options is None:
+            dialog = ExportImageDialog(self, self._image_options)
+            if dialog.exec() != QtWidgets.QDialog.DialogCode.Accepted:
+                return False
+            options = dialog.options()
+        if path is None:
+            path = self._ask_save_path("Export image", f"{self._experiment_name}.{options.fmt}",
+                                       ExportImageDialog.file_filter(options.fmt))
+            if not path:
+                return False
+        try:
+            written = save_figure_image(self.figure, path, options)
+        except (OSError, ValueError, ImportError) as exc:
+            QtWidgets.QMessageBox.critical(self, "Could not save image", f"{path}\n\n{exc}")
+            return False
+        self._image_options = options
+        self.statusBar().showMessage(f"Saved the image to {written}")
+        return True
+
     def export_spectrum(self, path=None) -> bool:
         """Write the processed spectrum (ppm and intensity) as CSV."""
         return self._export(lambda p: spectrum_to_csv(p, self._spectrum), path,
@@ -1499,6 +1558,24 @@ class MainWindow(QtWidgets.QMainWindow):
         self.session.settings.baseline = checked
         self.refresh()
 
+    def _on_baseline_method(self, _index):
+        self.session.settings.baseline_method = self.baseline_method_combo.currentData()
+        self._show_baseline_options()
+        if self.session.settings.baseline:
+            self.refresh()
+
+    def _on_baseline_flexibility(self, _index):
+        self.session.settings.baseline_flexibility = self.flexibility_combo.currentData()
+        if self.session.settings.baseline:
+            self.refresh()
+
+    def _show_baseline_options(self):
+        smooth = self.session.settings.baseline_method == "smooth"
+        for widget in (self.flexibility_label, self.flexibility_combo):
+            widget.setVisible(smooth)
+        for widget in (self.order_label, self.order_spin):
+            widget.setVisible(not smooth)
+
     def _on_baseline_order(self, value):
         self.session.settings.baseline_order = value
         if self.session.settings.baseline:
@@ -1536,7 +1613,8 @@ class MainWindow(QtWidgets.QMainWindow):
                        self.zf_combo, self.p0_slider, self.p1_slider, self.auto_phase_button,
                        self.flip_phase_button, self.mixed_sign_check,
                        self.reset_phase_button, self.pivot_check, self.baseline_check,
-                       self.order_spin, self.autofit_check, self.reset_view_button,
+                       self.order_spin, self.baseline_method_combo, self.flexibility_combo,
+                       self.autofit_check, self.reset_view_button,
                        self.reference_button, self.clear_reference_button, self.peaks_check,
                        self.snr_spin, self.integrate_button, self.suggest_button,
                        self.clear_ranges_button, self.integral_table, self.ref_value_spin,
@@ -1547,7 +1625,7 @@ class MainWindow(QtWidgets.QMainWindow):
             widget.setEnabled(enabled)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
                      self.export_peaks_action, self.export_integrals_action,
-                     self.export_couplings_action):
+                     self.export_couplings_action, self.export_image_action):
             item.setEnabled(enabled)
 
     def _sync_controls(self):
@@ -1556,7 +1634,7 @@ class MainWindow(QtWidgets.QMainWindow):
         widgets = (self.window_combo, self.lb_spin, self.gb_spin, self.ssb_spin, self.zf_combo,
                    self.order_spin, self.snr_spin, self.baseline_check, self.peaks_check,
                    self.integrals_check, self.integral_snr_spin, self.couplings_check,
-                   self.mixed_sign_check)
+                   self.mixed_sign_check, self.baseline_method_combo, self.flexibility_combo)
         for w in widgets:
             w.blockSignals(True)
         self.window_combo.setCurrentIndex(self.window_combo.findData(s.window))
@@ -1570,6 +1648,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.ssb_spin.setValue(s.ssb)
         self.zf_combo.setCurrentIndex(ZERO_FILL_CHOICES.index(s.zero_fill))
         self.order_spin.setValue(s.baseline_order)
+        self.baseline_method_combo.setCurrentIndex(
+            self.baseline_method_combo.findData(s.baseline_method))
+        self.flexibility_combo.setCurrentIndex(self.flexibility_combo.findData(s.baseline_flexibility))
+        self._show_baseline_options()
         self.snr_spin.setValue(s.peak_snr)
         self.baseline_check.setChecked(s.baseline)
         self.peaks_check.setChecked(s.show_peaks)

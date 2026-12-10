@@ -39,7 +39,12 @@ a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "launch.py")],
     pathex=[str(ROOT / "src")],
     datas=collect_data_files("nmrproc", includes=["gui/resources/*.png"]),
-    hiddenimports=["matplotlib.backends.backend_qtagg"],
+    # Matplotlib loads its file writers only when saving, so PyInstaller cannot see them:
+    # list every one the program offers (beta 1 lacked PDF). --self-test writes each format.
+    hiddenimports=["matplotlib.backends.backend_qtagg", "matplotlib.backends.backend_agg",
+                   "matplotlib.backends.backend_pdf", "matplotlib.backends.backend_svg",
+                   "matplotlib.backends.backend_ps", "PIL.TiffImagePlugin",
+                   "PIL.PngImagePlugin"],
     excludes=EXCLUDES,
     noarchive=False,
 )
