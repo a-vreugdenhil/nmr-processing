@@ -317,7 +317,7 @@ locally (CI installs fresh, so it passes there).
 
 **Branches (since beta 1):** `main` = development (2D work). `release/0.1` = the stable 1D line
 the beta testers use; it only receives 1D fixes. Tags `beta-0.1.0b1` and `beta-0.1.0b2` mark the code of the beta
-installers (tag names starting with `v` would trigger a public GitHub Release, so testers'
+installers, and `beta-0.2.0a1` the first 2D preview (from `main`, Dec 2026, for the 2D users) (tag names starting with `v` would trigger a public GitHub Release, so testers'
 builds use `beta-...` tags and Actions -> "Run workflow" on the chosen branch).
 For a tester fix: branch from `release/0.1` (`git checkout release/0.1`, `git pull`,
 `git checkout -b fix/name`), open the PR with **base `release/0.1`**, then open one PR from
@@ -365,7 +365,13 @@ page), `docs/INSTALL.md` (tester instructions), `.github/workflows/release.yml`.
 
 The version lives **only** in `src/nmrproc/__init__.py` (`pyproject.toml` reads it).
 Use `0.1.0b1`, `0.1.0b2`, ... for betas and `0.1.0` for the first release; versions with
-`a`, `b` or `rc` are published as pre-releases.
+`a`, `b` or `rc` are published as pre-releases. Since Dec 2026 `main` carries the 2D line as
+`0.2.0a1`, `0.2.0a2`, ... (alpha previews for the 2D users); `release/0.1` stays at `0.1.0bN`.
+A preview installer replaces an installed 1D beta (same app; it includes every 1D feature).
+**Version bumps on the two branches collide:** when a `release/0.1` version change (for
+example to `0.1.0b3`) is merged into `main`, `src/nmrproc/__init__.py` conflicts. Do that merge
+locally and keep `main`'s version (not with GitHub's "Resolve conflicts" button); rebuild
+both guides afterwards, since they print the version.
 
 Trial build (nothing published): GitHub -> Actions -> "Build installers" -> "Run
 workflow" (on main). When it is green, the installers are under "Artifacts" at the
