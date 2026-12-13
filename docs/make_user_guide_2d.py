@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "docs" / "nmrproc-2d-user-guide.pdf"
 DATA = ROOT / "testdata" / "glycan-1d-2d" / "13"  # edited HSQC; 1D 1H (10) and 13C (14) beside it
 ICON = ROOT / "packaging" / "icons" / "nmrproc.png"
-SHOT_SIZE = (1300, 860)  # window size for the screenshot, in pixels
+SHOT_SIZE = (1300, 800)  # window size for the screenshot, in pixels
 VIEW = ((5.75, 3.25), (104.0, 56.0))  # the zoomed region shown: F2 (1H) and F1 (13C), in ppm
 CROSSHAIR_AT = (4.62, 88.3)  # a cross peak (F2, F1) to show the crosshair on
 # Lowest contour for the picture (%): a little above the automatic 2.1 %, so that a few weak
@@ -39,7 +39,7 @@ UI_LABELS = [
     "Set reference: click a peak", "Clear reference", "Pick peaks in view", "Add peak: click",
     "Include diagonal peaks", "Show peak numbers", "Delete selected", "Clear all",
     "Export &cross peaks (CSV)", "&Save session", "Export &image (TIFF, PNG, PDF, SVG)",
-    "Show full spectrum",
+    "Show full spectrum", "Slices: click a peak", "Hide slices",
 ]
 # Named in the guide but found in the main (1D) window.
 MAIN_WINDOW_LABELS = ["Open experiment folder", "Open &session"]
@@ -71,23 +71,27 @@ SECTIONS = [
       "automatically: if the sample's folder contains a 1D spectrum of the right nucleus (for "
       "example the <sup>1</sup>H and <sup>13</sup>C spectra beside an HSQC), that spectrum is "
       "shown, auto-phased and lined up with the 2D axes; otherwise the <b>Projection</b> of the "
-      "2D spectrum is used. <b>Choose 1D folder...</b> picks another experiment. Tick "
-      "<b>Crosshair (X)</b>, or press <b>X</b>, to draw grey lines from the mouse pointer "
-      "across to both spectra, so you can see at a glance which signals a cross peak "
-      "correlates. The status bar at the bottom always shows the F2 and F1 shifts and the "
+      "2D spectrum is used. <b>Choose 1D folder...</b> picks another experiment. The "
+      "<b>crosshair</b> (on at the start) draws grey lines from the mouse pointer across to "
+      "both spectra, so you can see at a glance which signals a cross peak correlates; untick "
+      "<b>Crosshair (X)</b>, or press <b>X</b>, to switch it off or on. The status bar at the bottom always shows the F2 and F1 shifts and the "
       "intensity under the pointer.")),
     ("4. Processing and phase",
      ("The <b>Processing</b> box has a column for each dimension: window function, LB, SSB and "
       "size after zero filling. The defaults are usually right; changes are applied a moment "
-      "after you make them. <b>Linear prediction in F1</b> sharpens cross peaks along F1 "
-      "(useful when few increments were recorded, as in most HSQCs). <b>Symmetrize</b> (COSY, "
+      "after you make them. <b>Linear prediction in F1</b> sharpens cross peaks along F1. "
+      "<b>Symmetrize</b> (COSY, "
       "NOESY) keeps only features that appear on both sides of the diagonal and so removes "
       "t<sub>1</sub> noise, but it can also create false peaks where two noise streaks cross: "
       "use it for viewing, not to prove that a weak peak is real. <b>Magnitude in F2 (HMBC "
       "style)</b> is switched on automatically for HMBC. For phase-sensitive spectra, "
       "<b>Auto phase</b> sets the F2 phase (and for NOESY and ROESY the F1 phase too); to adjust "
-      "by hand, move <b>F2 zero order</b> until the cross peaks are symmetric along F2, and "
-      "<b>F1 zero order</b> for F1. <b>Reset</b> sets all phases to zero.")),
+      "by hand, click <b>Slices: click a peak</b> and click a strong cross peak: the spectra "
+      "along the axes are replaced by the row (top, F2) and column (left, F1) through it, in "
+      "orange. Move <b>F2 zero order</b> until the top slice shows a clean, symmetric peak "
+      "with no dip on either side, and <b>F1 zero order</b> for the left slice; the slices "
+      "follow the sliders, and you can click other peaks to check them. <b>Hide slices</b> "
+      "brings the axis spectra back; <b>Reset</b> sets all phases to zero.")),
     ("5. Reference",
      ("If the data were referenced in TopSpin, the 2D spectrum opens referenced the same way "
       "(the Reference and view box says so). Otherwise click <b>Set reference: click a "
@@ -114,12 +118,11 @@ SECTIONS = [
 ]
 
 ZOOM_NOTE = (
-    "Zoom with the magnifying glass and drag a box around the region you want. While Zoom or Pan "
-    "is switched on (its button looks pressed), clicking on the spectrum zooms or pans; "
-    "nmrproc switches them off when you start <b>Set reference</b> or <b>Add peak</b>, but if "
-    "you zoom partway through, <b>click the magnifying glass again to switch it off</b> before "
-    "you carry on. A yellow banner above the plot shows which nmrproc tool is active; press "
-    "<b>Esc</b> to finish with it.")
+    "Zoom with the magnifying glass by dragging a box around a region. While Zoom or Pan is "
+    "switched on, clicks on the spectrum zoom or pan; nmrproc switches them off when you start "
+    "one of its click tools, but if you zoom partway through, <b>click the magnifying glass "
+    "again to switch it off</b>. A yellow banner above the plot shows which nmrproc tool is "
+    "active; press <b>Esc</b> to finish with it.")
 
 
 def take_screenshot(folder: Path) -> Path:
@@ -164,8 +167,8 @@ def build(output: Path = OUTPUT) -> Path:
     from reportlab.lib.utils import ImageReader
     from reportlab.pdfbase.pdfmetrics import registerFontFamily
     from reportlab.platypus import (
+        CondPageBreak,
         Image,
-        KeepTogether,
         Paragraph,
         SimpleDocTemplate,
         Spacer,
@@ -181,13 +184,13 @@ def build(output: Path = OUTPUT) -> Path:
     grey = colors.HexColor("#444444")
     width = 7.5 * inch - 12  # text width: letter paper, 0.5 inch margins
 
-    base = ParagraphStyle("body", fontName="Helvetica", fontSize=10.5, leading=14)
+    base = ParagraphStyle("body", fontName="Helvetica", fontSize=10.5, leading=13.5)
     small = ParagraphStyle("small", parent=base, fontSize=9.5, leading=12.5, textColor=grey)
     title = ParagraphStyle("title", parent=base, fontName="Helvetica-Bold", fontSize=19,
                            leading=23, textColor=blue)
     subtitle = ParagraphStyle("subtitle", parent=base, fontSize=10.5, leading=13, textColor=grey)
     heading = ParagraphStyle("heading", parent=base, fontName="Helvetica-Bold", fontSize=13,
-                             leading=17, textColor=blue, spaceBefore=9, spaceAfter=3)
+                             leading=17, textColor=blue, spaceBefore=7, spaceAfter=2)
     note_heading = ParagraphStyle("note", parent=base, fontName="Helvetica-Bold", fontSize=12,
                                   leading=16, textColor=colors.HexColor("#7a5200"))
 
@@ -208,9 +211,7 @@ def build(output: Path = OUTPUT) -> Path:
                      "cross peak. F2 (<sup>1</sup>H) runs across the bottom with its spectrum "
                      "above the plot; F1 (<sup>13</sup>C) runs down the right-hand side, shift "
                      "increasing downwards as in TopSpin, with its spectrum on the left. The "
-                     "settings are on the left; scroll down for cross peaks, reference and "
-                     "view. This guide covers what is new for 2D: the main window, toolbar and "
-                     "file handling work as in the 1D guide.", small), Spacer(1, 8)]
+                     "toolbar and file handling work as in the 1D guide.", small), Spacer(1, 8)]
 
         note = [Paragraph("Zooming, and the zoom and pan tools", note_heading), Spacer(1, 4),
                 Paragraph(ZOOM_NOTE, base)]
@@ -222,8 +223,8 @@ def build(output: Path = OUTPUT) -> Path:
                                  ("TOPPADDING", (0, 0), (-1, -1), 8),
                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 9)]))
         story.append(box)
-        for name, text in SECTIONS:
-            story.append(KeepTogether([Paragraph(name, heading), Paragraph(text, base)]))
+        for name, text in SECTIONS:  # text may run on to the next page; a heading never ends one
+            story += [CondPageBreak(0.9 * inch), Paragraph(name, heading), Paragraph(text, base)]
 
         def footer(canvas, doc):
             canvas.saveState()
