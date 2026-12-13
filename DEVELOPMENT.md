@@ -228,6 +228,11 @@ and `release/**` (so a PR is not tested twice); 25 minute timeout; pytest
 short (Dec 2026: jobs "not acquired by Runner ... capacity constraints", cancelled after 15
 min): that is not a test failure; rerun later, or merge when Linux and Windows pass (the
 installer build still runs `--self-test` on macOS).
+Action versions (Dec 2026, for GitHub's move from Node.js 20 to 24): `actions/checkout@v6`,
+`actions/setup-python@v6`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`.
+`download-artifact` is only used by the `release` job (on `v*` tags), so its first real test is
+the first public release: if that job fails, look there first (v8 fails on a checksum mismatch
+instead of warning).
 
 ## 9. Releases and installers
 
