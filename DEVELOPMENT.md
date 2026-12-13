@@ -29,12 +29,12 @@ fluent in git**, so git instructions must be explicit, step by step.
 | 2D window (`gui/window2d.py`): contours, levels, per-dimension processing, phase, 1D traces, referencing, cursor readout | Done (first version) |
 | 2D session files and cross-peak picking/export | Done |
 | 2D crosshair (drop lines to the axis spectra) and File > Export image | Done |
-| 2D user guide | Not started |
+| 2D user guide (`docs/nmrproc-2d-user-guide.pdf`, built by `docs/make_user_guide_2d.py`) | Done (first version) |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 445 tests, about 4 minutes. Run `pytest -ra`.
+Test suite: about 480 tests, about 4.5 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -347,6 +347,14 @@ local paths appear). Text lives in `SECTIONS`; every control it names must be li
 `main_window.py`. **Rebuild and commit the PDF whenever the version, a label or the layout
 changes** (at the latest before tagging a release).
 
+2D quick user guide: `docs/nmrproc-2d-user-guide.pdf`, built by
+`python docs/make_user_guide_2d.py` in the same way (screenshot of the glycan edited HSQC,
+`testdata/glycan-1d-2d/13`, zoomed, peaks picked at a 4 % lowest level and the crosshair on).
+Its `UI_LABELS` are checked against `gui/window2d.py`, `MAIN_WINDOW_LABELS` against
+`main_window.py`. It lives on `main` only (2D is not in the 0.1 betas); rebuild it whenever the
+2D window or the version changes. Both guides print the version, so after a version bump
+rebuild both.
+
 Files: `packaging/nmrproc.spec` (PyInstaller, one-folder build, unused Qt modules
 excluded), `packaging/windows/nmrproc.iss` (Inno Setup: per-user install, no admin,
 `.nmrproc` association; **never change its AppId**), `packaging/macos/` (DMG script,
@@ -397,8 +405,8 @@ are untested until credentials exist; do a trial build first.
    runs, and is saved in 2D sessions as `display.crosshair`; the lines are matplotlib
    `animated` artists drawn by blitting over a saved background (`draw_event`), so mouse
    moves never redraw contours; never in exported images), slice (row/column) display for
-   phasing, pivoted 2D phasing, a short 2D
-   section in the user guide. A ROESY or TOCSY would still be useful. DOSY is separate
+   phasing, pivoted 2D phasing, ~~a short 2D user guide~~ (done Dec 2026: separate two-page
+   PDF, so the 1D guide stays short for 1D-only students). A ROESY or TOCSY would still be useful. DOSY is separate
    (diffusion fitting, not 2D FT).
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
    NOESY occasionally (phase-sensitive homonuclear, States/States-TPPI, so they
