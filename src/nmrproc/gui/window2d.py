@@ -43,7 +43,11 @@ MAX_CONTOUR_POINTS = 700  # contour at most this many points per axis (about scr
 REPROCESS_DELAY_MS = 150  # wait this long after the last change before reprocessing
 TRACE_PROJECTION, TRACE_NONE, TRACE_CHOOSE = "projection", "none", "choose"
 MODE_NONE, MODE_REFERENCE, MODE_ADD_PEAK = "none", "reference", "add-peak"
+MODE_SLICE = "slice"
 MODE_HINTS = {
+    MODE_SLICE: "Slice mode: click a cross peak to show the row (top) and column (left) through "
+                "it, then adjust the phase while watching them; click other peaks to check "
+                "them too.  (Esc to stop clicking; Hide slices to go back to the axis spectra)",
     MODE_REFERENCE: "Reference mode: click on a cross peak (or diagonal peak) to use as the "
                     "reference.  (Esc to cancel)",
     MODE_ADD_PEAK: "Peak mode: click near a cross peak to add it to the list; click as many as "
@@ -51,6 +55,7 @@ MODE_HINTS = {
 }
 PEAK_COLOUR = "#111111"
 SELECTED_COLOUR = "#e67e00"
+SLICE_COLOUR = "#e67e00"
 MAX_PEAK_LABELS = 200
 CROSSHAIR_COLOUR = "#808080"
 CROSSHAIR_KEY = "X"
@@ -62,8 +67,9 @@ class Window2D(QtWidgets.QMainWindow):
     """A window showing one 2D data set. Raises if the folder cannot be loaded."""
 
     # Whether the crosshair starts switched on: the last choice made in any 2D window while the
-    # program is running (off when it starts). A saved session's own choice wins over this.
-    crosshair_default = False
+    # program is running (on when it starts: 2D users asked for that). A saved session's own
+    # choice wins over this.
+    crosshair_default = True
 
     def __init__(self, path, parent=None, session_data=None, session_path=None):
         super().__init__(parent)
@@ -81,6 +87,7 @@ class Window2D(QtWidgets.QMainWindow):
         self._image_options = None  # last choices in Export image (format, dpi, size)
         self._cross_position = None  # (F2 ppm, F1 ppm) of the crosshair, None when not shown
         self._cross_background = None  # the plot without the crosshair, for fast redrawing
+        self._slice_at = None  # (F2 ppm, F1 ppm) of the peak the slices go through, or None
         self._last_dir = str(Path(path).parent.parent)
         self._save_dir = str(Path(session_path).parent) if session_path else self._last_dir
         self._session_path = Path(session_path) if session_path else None
@@ -316,6 +323,22 @@ class Window2D(QtWidgets.QMainWindow):
         row.addWidget(self.auto_phase_button)
         row.addWidget(self.reset_phase_button)
         v.addLayout(row)
+        row = QtWidgets.QHBoxLayout()
+        self.slice_button = QtWidgets.QPushButton("Slices: click a peak")
+        self.slice_button.setCheckable(True)
+        self.slice_button.setToolTip(
+            "Click a cross peak: the spectra along the axes are replaced by the row (F2, top)\n"
+            "and column (F1, left) through it, so the phase can be judged on 1D slices.\n"
+            "They follow the phase sliders as you move them.")
+        self.slice_button.toggled.connect(
+            lambda on: self._set_mode(MODE_SLICE if on else MODE_NONE))
+        self.hide_slices_button = QtWidgets.QPushButton("Hide slices")
+        self.hide_slices_button.setToolTip("Show the spectra along the axes again.")
+        self.hide_slices_button.clicked.connect(self.hide_slices)
+        self.hide_slices_button.setEnabled(False)
+        row.addWidget(self.slice_button)
+        row.addWidget(self.hide_slices_button)
+        v.addLayout(row)
         self.phase_label = QtWidgets.QLabel("")
         self.phase_label.setWordWrap(True)
         v.addWidget(self.phase_label)
@@ -538,6 +561,8 @@ class Window2D(QtWidgets.QMainWindow):
         phased = self.session.phase_sensitive
         self.phase_box.setVisible(phased)
         self.negative_check.setVisible(phased)
+        if not phased and getattr(self, "_slice_at", None) is not None:
+            self.hide_slices()
 
     def _on_symmetrize(self, checked):
         self.session.settings.symmetrize = checked
@@ -575,6 +600,9 @@ class Window2D(QtWidgets.QMainWindow):
                 self, "Choose a 1D experiment folder for this axis", self._last_dir)
             if not folder or not self._add_trace_folder(dim, folder):
                 combo.setCurrentIndex(0)
+        if self._slice_at is not None:  # choosing an axis spectrum means: show it again
+            self.hide_slices()
+            return
         self._draw_traces()
         self.canvas.draw_idle()
 
@@ -596,7 +624,8 @@ class Window2D(QtWidgets.QMainWindow):
         """Only one click mode (reference or add peak) is active at a time; Esc ends it."""
         self._mode = mode
         for button, button_mode in ((self.reference_button, MODE_REFERENCE),
-                                    (self.add_peak_button, MODE_ADD_PEAK)):
+                                    (self.add_peak_button, MODE_ADD_PEAK),
+                                    (self.slice_button, MODE_SLICE)):
             button.blockSignals(True)
             button.setChecked(mode == button_mode)
             button.blockSignals(False)
@@ -644,6 +673,7 @@ class Window2D(QtWidgets.QMainWindow):
         self._set_mode(MODE_NONE)
         if values is None:
             return False
+        self._move_slices(values[0] - peak_f2, values[1] - peak_f1)
         self.session.reference_to(peak_f2, values[0], peak_f1, values[1])
         self._update_reference_label()
         self.refresh(keep_view_shifted=True)
@@ -656,6 +686,7 @@ class Window2D(QtWidgets.QMainWindow):
         self.session.clear_reference()
         self._update_reference_label()
         self._shift_view(-old_f2, -old_f1)
+        self._move_slices(-old_f2, -old_f1)
         self.refresh()
         self._update_peak_table()
         self._update_title()
@@ -701,6 +732,48 @@ class Window2D(QtWidgets.QMainWindow):
             self.reference_at(event.xdata, event.ydata)
         elif self._mode == MODE_ADD_PEAK:
             self.add_peak_at(event.xdata, event.ydata)
+        elif self._mode == MODE_SLICE:
+            self.show_slices_at(event.xdata, event.ydata)
+
+    # ---- slices for phasing -------------------------------------------------------------------
+
+    @property
+    def slices_shown(self) -> bool:
+        return self._slice_at is not None
+
+    def show_slices_at(self, ppm_f2, ppm_f1):
+        """Show the row and column through the peak nearest a click, in place of the axis
+        spectra. Returns the (F2, F1) position used."""
+        self._slice_at = self.session.nearest_peak(ppm_f2, ppm_f1)
+        self.hide_slices_button.setEnabled(True)
+        self._draw_traces()
+        self.canvas.draw_idle()
+        f2, f1 = self._slice_at
+        self.statusBar().showMessage(f"Slices through F2 {f2:.3f}, F1 {f1:.2f} ppm.", 8000)
+        return self._slice_at
+
+    def hide_slices(self):
+        self._slice_at = None
+        self.hide_slices_button.setEnabled(False)
+        if self._mode == MODE_SLICE:
+            self._set_mode(MODE_NONE)
+        self._draw_traces()
+        self.canvas.draw_idle()
+
+    def _move_slices(self, d_f2, d_f1):
+        """Keep the slices on the same peak when the axes are re-referenced."""
+        if self._slice_at is not None:
+            self._slice_at = (self._slice_at[0] + d_f2, self._slice_at[1] + d_f1)
+
+    def slice_data(self, dim):
+        """(ppm, values) of the row (``"f2"``) or column (``"f1"``) through the slice peak."""
+        spec = self._spectrum
+        f2, f1 = self._slice_at
+        if dim == "f2":
+            row = int(np.argmin(np.abs(spec.ppm_f1 - f1)))
+            return spec.ppm_f2, spec.data[row, :]
+        column = int(np.argmin(np.abs(spec.ppm_f2 - f2)))
+        return spec.ppm_f1, spec.data[:, column]
 
     # ---- crosshair ----------------------------------------------------------------------------
 
@@ -838,26 +911,39 @@ class Window2D(QtWidgets.QMainWindow):
         for line in self._trace_lines:  # the crosshair lines on these axes stay
             line.remove()
         self._trace_lines = []
+        slices = self._slice_at is not None
+        if slices:  # mark where the slices are taken
+            f2, f1 = self._slice_at
+            style = {"color": SLICE_COLOUR, "linewidth": 0.8, "linestyle": "--"}
+            self._trace_lines += [self.ax.axvline(f2, **style), self.ax.axhline(f1, **style)]
+            self.ax.set_xlim(xlim, emit=False)  # the marker lines must not move the view
+            self.ax.set_ylim(ylim, emit=False)
         for dim, trace_ax in (("f2", self.ax_top), ("f1", self.ax_side)):
-            data = self.trace_data(dim)
+            data = self.slice_data(dim) if slices else self.trace_data(dim)
             if data is None:
                 continue
             ppm, values = data
             low, high = sorted(xlim if dim == "f2" else ylim)
             shown = (ppm >= low) & (ppm <= high)
             segment = values[shown] if shown.any() else values
-            top = float(segment.max())
-            bottom = min(float(segment.min()), 0.0)
+            if slices:  # symmetric about zero, so a dispersive (badly phased) peak is obvious
+                top = float(np.abs(segment).max()) or 1.0
+                bottom = -top
+                self._trace_lines.append(trace_ax.axhline(0.0, color="#bbbbbb", linewidth=0.5)
+                                         if dim == "f2" else
+                                         trace_ax.axvline(0.0, color="#bbbbbb", linewidth=0.5))
+            else:
+                top = float(segment.max())
+                bottom = min(float(segment.min()), 0.0)
             span = (top - bottom) or 1.0
             limits = (bottom - 0.05 * span, top + 0.05 * span)
+            colour = SLICE_COLOUR if slices else TRACE_COLOUR
             if dim == "f2":
-                self._trace_lines += trace_ax.plot(ppm, values, color=TRACE_COLOUR,
-                                                   linewidth=0.7)
+                self._trace_lines += trace_ax.plot(ppm, values, color=colour, linewidth=0.7)
                 trace_ax.set_ylim(*limits)
                 trace_ax.set_xlim(xlim, emit=False)
             else:  # drawn sideways, peaks pointing left (towards the outside)
-                self._trace_lines += trace_ax.plot(values, ppm, color=TRACE_COLOUR,
-                                                   linewidth=0.7)
+                self._trace_lines += trace_ax.plot(values, ppm, color=colour, linewidth=0.7)
                 trace_ax.set_xlim(limits[1], limits[0])
                 trace_ax.set_ylim(ylim, emit=False)
 

@@ -29,12 +29,13 @@ fluent in git**, so git instructions must be explicit, step by step.
 | 2D window (`gui/window2d.py`): contours, levels, per-dimension processing, phase, 1D traces, referencing, cursor readout | Done (first version) |
 | 2D session files and cross-peak picking/export | Done |
 | 2D crosshair (drop lines to the axis spectra) and File > Export image | Done |
+| 2D row/column slices for phasing | Done |
 | 2D user guide (`docs/nmrproc-2d-user-guide.pdf`, built by `docs/make_user_guide_2d.py`) | Done (first version) |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
 | User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
 
-Test suite: about 480 tests, about 4.5 minutes. Run `pytest -ra`.
+Test suite: about 490 tests, about 5 minutes. Run `pytest -ra`.
 
 ## 3. Architecture
 
@@ -336,11 +337,6 @@ and `release/**` (so a PR is not tested twice); 25 minute timeout; pytest
 short (Dec 2026: jobs "not acquired by Runner ... capacity constraints", cancelled after 15
 min): that is not a test failure; rerun later, or merge when Linux and Windows pass (the
 installer build still runs `--self-test` on macOS).
-Action versions (Dec 2026, for GitHub's move from Node.js 20 to 24): `actions/checkout@v6`,
-`actions/setup-python@v6`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`.
-`download-artifact` is only used by the `release` job (on `v*` tags), so its first real test is
-the first public release: if that job fails, look there first (v8 fails on a checksum mismatch
-instead of warning).
 
 ## 9. Releases and installers
 
@@ -406,11 +402,16 @@ are untested until credentials exist; do a trial build first.
    (done), ~~F1 auto-phase~~, ~~HMBC magnitude mode~~, ~~States-TPPI validated (NOESY)~~
    (done Dec 2026), ~~crosshair~~ (done Dec 2026, asked for by a 2D user: "Crosshair (X)"
    checkbox under Reference and view; grey lines from the pointer through the contour plot and
-   the top and side spectra; off at start, then remembers the last choice while the program
+   the top and side spectra; **on** at start (2D users asked for that), then remembers the last choice while the program
    runs, and is saved in 2D sessions as `display.crosshair`; the lines are matplotlib
    `animated` artists drawn by blitting over a saved background (`draw_event`), so mouse
-   moves never redraw contours; never in exported images), slice (row/column) display for
-   phasing, pivoted 2D phasing, ~~a short 2D user guide~~ (done Dec 2026: separate two-page
+   moves never redraw contours; never in exported images), ~~slice (row/column) display for
+   phasing~~ (done Dec 2026: "Slices: click a peak" in the Phase box; the axis spectra are
+   replaced by the row and column through the nearest peak, orange, scaled symmetrically about
+   zero, with dashed markers on the plot; they are redrawn from the reprocessed spectrum as the
+   phase changes; slice mode stays on for further clicks until Esc; "Hide slices", choosing an
+   axis spectrum or switching to magnitude brings the axis spectra back; referencing moves the
+   slice position with the axes; slices are not saved in sessions), pivoted 2D phasing, ~~a short 2D user guide~~ (done Dec 2026: separate two-page
    PDF, so the 1D guide stays short for 1D-only students). A ROESY or TOCSY would still be useful. DOSY is separate
    (diffusion fitting, not 2D FT).
    Experiments (decided by maintainer): **HSQC and COSY are essential**; ROESY and
