@@ -88,7 +88,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "dist\nmrproc\nmrproc.exe" -ArgumentList '--self-test', 'testdata\triphenylphosphine-1H\10' -Wait -PassThru
+          $p = Start-Process -FilePath "dist\ExcaliNMR\ExcaliNMR.exe" -ArgumentList '--self-test', 'testdata\triphenylphosphine-1H\10' -Wait -PassThru
           if ($p.ExitCode -ne 0) {
             $log = Join-Path $env:LOCALAPPDATA "nmrproc\nmrproc.log"
             if (Test-Path $log) { Get-Content $log }
@@ -98,7 +98,7 @@ jobs:
 
       - name: Self-test the built app (macOS)
         if: runner.os == 'macOS'
-        run: dist/nmrproc.app/Contents/MacOS/nmrproc --self-test testdata/triphenylphosphine-1H/10
+        run: dist/ExcaliNMR.app/Contents/MacOS/ExcaliNMR --self-test testdata/triphenylphosphine-1H/10
 
       - name: Make the Windows installer and portable zip
         if: runner.os == 'Windows'
@@ -110,7 +110,7 @@ jobs:
           }
           & $iscc /Qp "/DAppVersion=${{ steps.version.outputs.version }}" "/DNumericVersion=${{ steps.version.outputs.numeric }}" packaging\windows\nmrproc.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
-          Compress-Archive -Path dist\nmrproc -DestinationPath "dist\installers\nmrproc-${{ steps.version.outputs.version }}-windows-portable.zip"
+          Compress-Archive -Path dist\ExcaliNMR -DestinationPath "dist\installers\ExcaliNMR-${{ steps.version.outputs.version }}-windows-portable.zip"
 
       - name: Make the macOS disk image
         if: runner.os == 'macOS'
@@ -126,7 +126,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
-          DMG="dist/installers/nmrproc-${{ steps.version.outputs.version }}-macos-${{ matrix.arch }}.dmg"
+          DMG="dist/installers/ExcaliNMR-${{ steps.version.outputs.version }}-macos-${{ matrix.arch }}.dmg"
           codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$DMG"
           xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
             --password "$APPLE_APP_PASSWORD" --wait
@@ -134,7 +134,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: nmrproc-${{ steps.version.outputs.version }}-${{ runner.os }}-${{ matrix.arch }}
+          name: ExcaliNMR-${{ steps.version.outputs.version }}-${{ runner.os }}-${{ matrix.arch }}
           path: dist/installers/*
           if-no-files-found: error
 
@@ -159,6 +159,6 @@ jobs:
           if echo "$VERSION" | grep -Eq '(a|b|rc)[0-9]+$'; then PRERELEASE="--prerelease"; fi
           ls -l installers
           gh release create "$GITHUB_REF_NAME" installers/* \
-            --title "nmrproc $VERSION" \
+            --title "ExcaliNMR $VERSION" \
             --notes-file packaging/release-notes.md \
             $PRERELEASE

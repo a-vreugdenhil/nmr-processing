@@ -6,7 +6,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from nmrproc import __version__
+from nmrproc import APP_NAME, __version__
 
 HOMEPAGE_URL = "https://github.com/a-vreugdenhil/nmr-processing"
 ISSUES_URL = HOMEPAGE_URL + "/issues/new"
@@ -33,7 +33,7 @@ def version_info() -> str:
     except Exception:  # noqa: BLE001 - the details are best-effort
         qt = "Qt not loaded"
     build = "installed build" if is_frozen() else "run from Python"
-    return (f"nmrproc {__version__} ({build})\n"
+    return (f"{APP_NAME} {__version__} ({build})\n"
             f"Python {platform.python_version()}, {qt}\n"
             f"{platform.system()} {platform.release()} ({platform.machine()})")
 
@@ -90,7 +90,7 @@ def install_crash_handler() -> None:
 
             box = QtWidgets.QMessageBox()
             box.setIcon(QtWidgets.QMessageBox.Icon.Critical)
-            box.setWindowTitle("nmrproc: unexpected error")
+            box.setWindowTitle(f"{APP_NAME}: unexpected error")
             box.setText("Something went wrong. Your work may still be usable, but please save "
                         "it and report the problem (Help > Report a problem).")
             box.setInformativeText(f"The details were written to:\n{where}" if where else "")

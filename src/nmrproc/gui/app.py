@@ -1,4 +1,4 @@
-"""Application entry point: ``python -m nmrproc`` or the ``nmrproc`` command.
+"""ExcaliNMR entry point: ``python -m nmrproc`` or the ``nmrproc`` / ``excalinmr`` command.
 
 Options (mainly for installed builds):
   nmrproc FOLDER_OR_SESSION        open a Bruker data folder or a ``.nmrproc`` session
@@ -100,6 +100,51 @@ def _check_image_export(window, folder: Path) -> list[str]:
     return failed
 
 
+def splash_path() -> Path:
+    """The splash image (drawn at twice its 640 x 360 size for sharp high-DPI screens)."""
+    return Path(__file__).resolve().parent / "resources" / "splash@2x.png"
+
+
+def make_splash(status: str):
+    """A splash screen showing the ExcaliNMR artwork with a status line along the bottom.
+
+    The line is drawn here rather than in the image, so the version can never go stale.
+    Returns None if the image is missing (the program then simply starts without it).
+    """
+    from PySide6 import QtCore, QtGui, QtWidgets
+
+    pixmap = QtGui.QPixmap(str(splash_path()))
+    if pixmap.isNull():
+        return None
+    pixmap.setDevicePixelRatio(2.0)  # 1280 x 720 pixels shown at 640 x 360
+
+    class Splash(QtWidgets.QSplashScreen):
+        def drawContents(self, painter):
+            font = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.SystemFont.FixedFont)
+            font.setPointSizeF(10)
+            painter.setFont(font)
+            painter.setPen(QtGui.QColor("#b9d3c8"))
+            area = self.rect().adjusted(48, 0, -48, -30)
+            left, _, right = self.message().partition("\t")
+            bottom = QtCore.Qt.AlignmentFlag.AlignBottom
+            painter.drawText(area, bottom | QtCore.Qt.AlignmentFlag.AlignLeft, left)
+            painter.drawText(area, bottom | QtCore.Qt.AlignmentFlag.AlignRight, right)
+
+    splash = Splash(pixmap)
+    splash.showMessage(status)
+    return splash
+
+
+def show_splash(app):
+    from nmrproc import __version__
+
+    splash = make_splash(f"Loading\u2026\tv{__version__} \u00b7 GPL-3.0")
+    if splash is not None:
+        splash.show()
+        app.processEvents()  # paint it now, before the slow imports
+    return splash
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv if argv is None else argv)
     os.environ.setdefault("QT_API", "pyside6")  # make matplotlib use PySide6
@@ -108,7 +153,9 @@ def main(argv=None) -> int:
     from nmrproc import __version__
     from nmrproc.gui import support
 
-    QtCore.QCoreApplication.setApplicationName("nmrproc")  # also names the error-log folder
+    # The internal name stays "nmrproc": it names the error-log folder (and settings), so
+    # renaming it would hide an existing log. Windows and dialogs show nmrproc.APP_NAME.
+    QtCore.QCoreApplication.setApplicationName("nmrproc")
     QtCore.QCoreApplication.setApplicationVersion(__version__)
     if support.is_frozen() and (sys.stdout is None or sys.stderr is None):
         support.redirect_output_to_log()  # windowed builds have no console
@@ -119,11 +166,17 @@ def main(argv=None) -> int:
     if len(argv) > 2 and argv[1] == "--self-test":
         return self_test(argv[2])
 
+    # Show the splash before the slow imports (numpy, matplotlib, nmrglue and the window), so
+    # a double-click is answered at once; it closes when the main window appears.
+    splash = show_splash(app)
+
     from nmrproc.gui.main_window import MainWindow
 
     support.install_crash_handler()
     window = MainWindow()
     window.show()
+    if splash is not None:
+        splash.finish(window)
 
     opener = make_file_open_filter(window)
     app.installEventFilter(opener)

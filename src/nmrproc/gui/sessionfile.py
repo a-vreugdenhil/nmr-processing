@@ -69,15 +69,15 @@ def read_session_file(path) -> dict:
     except OSError as exc:
         raise SessionFileError(f"The session file could not be opened: {exc}") from exc
     except ValueError as exc:  # includes JSON decoding and Unicode errors
-        raise SessionFileError("This file is not a valid nmrproc session: it could not be "
+        raise SessionFileError("This file is not a valid ExcaliNMR session: it could not be "
                                "read as session data.") from exc
     if not isinstance(data, dict) or data.get("format") != FORMAT:
-        raise SessionFileError("This file is not an nmrproc session file.")
+        raise SessionFileError("This file is not an ExcaliNMR session file.")
     version = data.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < 1:
         raise SessionFileError("This session file has no valid version number.")
     if version > VERSION:
-        raise SessionFileError(f"This session was saved by a newer version of nmrproc (session "
+        raise SessionFileError(f"This session was saved by a newer version of ExcaliNMR (session "
                                f"format {version}). Please update the program to open it.")
     return data
 

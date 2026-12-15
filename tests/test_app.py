@@ -50,11 +50,11 @@ def test_one_version_number_everywhere():
 
 def test_version_details_for_bug_reports(qapp):
     text = support.version_info()
-    assert f"nmrproc {__version__}" in text and "Python" in text and "Qt" in text
+    assert f"ExcaliNMR {__version__}" in text and "Python" in text and "Qt" in text
 
 
 def test_window_title_and_about_show_the_version(window):
-    assert window.windowTitle() == f"nmrproc {__version__}"
+    assert window.windowTitle() == f"ExcaliNMR {__version__}"
     assert __version__ in window.about_text() and support.HOMEPAGE_URL in window.about_text()
 
 
@@ -174,3 +174,50 @@ def test_installer_app_id_is_fixed():
     """Changing the Windows AppId would make upgrades install a second copy."""
     iss = (ROOT / "packaging" / "windows" / "nmrproc.iss").read_text()
     assert "AppId={{8B6E2C4F-6D1A-4F3B-9C2E-5A7D1E0F4B21}" in iss
+
+
+# ---- name and branding ---------------------------------------------------------------------
+
+def test_users_see_excalinmr_but_internal_names_stay():
+    """The display name changed; the package, session files and Windows AppId did not."""
+    from nmrproc import APP_NAME
+    from nmrproc.gui.sessionfile import EXTENSION, FORMAT
+
+    assert APP_NAME == "ExcaliNMR"
+    assert EXTENSION == ".nmrproc" and FORMAT == "nmrproc-session"
+    spec = (ROOT / "packaging" / "nmrproc.spec").read_text(encoding="utf-8")
+    assert 'name="ExcaliNMR.app"' in spec and 'name="ExcaliNMR",' in spec
+    assert 'bundle_identifier="io.github.a-vreugdenhil.nmrproc"' in spec  # same app for macOS
+    iss = (ROOT / "packaging" / "windows" / "nmrproc.iss").read_text()
+    assert "AppName=ExcaliNMR" in iss and "{app}\\ExcaliNMR.exe" in iss
+    assert '{autoprograms}\\nmrproc.lnk' in iss  # the old beta's shortcut is removed
+    workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    assert "dist\\ExcaliNMR\\ExcaliNMR.exe" in workflow
+    assert "dist/ExcaliNMR.app/Contents/MacOS/ExcaliNMR" in workflow
+    assert "nmrproc-${" not in workflow  # installer file names use the new name
+
+
+def test_about_box_names_excalinmr(window):
+    assert window.about_text().startswith("<h3>ExcaliNMR ")
+    assert window.about_action.text() == "&About ExcaliNMR"
+
+
+def test_branding_masters_and_splash_images_are_present():
+    for name in ("icon_win.svg", "icon_win_small.svg", "icon_mac.svg", "icon_mac_small.svg",
+                 "splash.svg", "excalinmr-mark-white.svg", "excalinmr-mark-green.svg"):
+        assert (ROOT / "packaging" / "branding" / name).exists()
+    resources = ROOT / "src" / "nmrproc" / "gui" / "resources"
+    assert (resources / "splash.png").exists() and app_module.splash_path().exists()
+
+
+def test_splash_screen_shows_the_artwork_and_status(qapp):
+    splash = app_module.make_splash("Loading\u2026\tv9.9")
+    assert splash is not None
+    assert splash.pixmap().deviceIndependentSize().toSize() == QtCore.QSize(640, 360)
+    assert splash.message() == "Loading\u2026\tv9.9"
+    splash.close()
+
+
+def test_splash_is_skipped_when_the_image_is_missing(qapp, monkeypatch, tmp_path):
+    monkeypatch.setattr(app_module, "splash_path", lambda: tmp_path / "missing.png")
+    assert app_module.make_splash("Loading") is None
