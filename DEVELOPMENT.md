@@ -471,3 +471,9 @@ are untested until credentials exist; do a trial build first.
      1D referencing~~ (done: 2D axes start from TopSpin's referencing; traces follow the 2D
      axes).
    - Wishlist after beta 2: multiple 1D windows; Nanalysis benchtop JCAMP-DX FIDs.
+8. **Beta 3 (0.1.0b3, Dec 2026, tag `beta-0.1.0b3`):** first build named ExcaliNMR (icon,
+   splash, GPL-3.0-or-later), plus the Home-button fix: matplotlib's Home returned to the first
+   view the toolbar remembered (after opening a session, the saved zoom). `gui/toolbar.py`
+   `PlotToolbar` makes Home call the window's full view (`MainWindow.reset_view`; in the 2D
+   window `refresh(reset_view=True)`), keeping Back/Forward history; tests in
+   `tests/test_home_button.py`.
