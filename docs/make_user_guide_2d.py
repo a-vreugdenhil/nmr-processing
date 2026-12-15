@@ -1,4 +1,4 @@
-"""Build the 2D quick user guide: docs/nmrproc-2d-user-guide.pdf.
+"""Build the 2D quick user guide: docs/ExcaliNMR-2d-user-guide.pdf.
 
 Run from the repository root after changing the 2D window (button names, version, layout):
 
@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "docs" / "nmrproc-2d-user-guide.pdf"
+OUTPUT = ROOT / "docs" / "ExcaliNMR-2d-user-guide.pdf"
 DATA = ROOT / "testdata" / "glycan-1d-2d" / "13"  # edited HSQC; 1D 1H (10) and 13C (14) beside it
 ICON = ROOT / "packaging" / "icons" / "nmrproc.png"
 SHOT_SIZE = (1300, 800)  # window size for the screenshot, in pixels
@@ -46,10 +46,10 @@ MAIN_WINDOW_LABELS = ["Open experiment folder", "Open &session"]
 
 SECTIONS = [
     ("1. Open a 2D spectrum",
-     ("In the main nmrproc window choose <b>File > Open experiment folder</b> and select the "
-      "<b>numbered</b> folder of the 2D experiment (it holds a file called ser). nmrproc "
+     ("In the main ExcaliNMR window choose <b>File > Open experiment folder</b> and select the "
+      "<b>numbered</b> folder of the 2D experiment (it holds a file called ser). ExcaliNMR "
       "recognises 2D data and opens it in a <b>window of its own</b>, leaving the 1D window as it "
-      "was; you can have several 2D windows open. nmrproc chooses processing settings that suit "
+      "was; you can have several 2D windows open. ExcaliNMR chooses processing settings that suit "
       "the experiment, so the data need not have been processed in TopSpin. COSY and HMBC are shown as <b>magnitude</b> spectra (all peaks "
       "positive, nothing to phase); HSQC, NOESY and ROESY are <b>phase-sensitive</b> and are "
       "phased automatically. A saved 2D session reopens with <b>File > Open session</b> in the "
@@ -119,9 +119,9 @@ SECTIONS = [
 
 ZOOM_NOTE = (
     "Zoom with the magnifying glass by dragging a box around a region. While Zoom or Pan is "
-    "switched on, clicks on the spectrum zoom or pan; nmrproc switches them off when you start "
+    "switched on, clicks on the spectrum zoom or pan; ExcaliNMR switches them off when you start "
     "one of its click tools, but if you zoom partway through, <b>click the magnifying glass "
-    "again to switch it off</b>. A yellow banner above the plot shows which nmrproc tool is "
+    "again to switch it off</b>. A yellow banner above the plot shows which ExcaliNMR tool is "
     "active; press <b>Esc</b> to finish with it.")
 
 
@@ -180,7 +180,7 @@ def build(output: Path = OUTPUT) -> Path:
 
     registerFontFamily("Helvetica", normal="Helvetica", bold="Helvetica-Bold",
                        italic="Helvetica-Oblique", boldItalic="Helvetica-BoldOblique")
-    blue, amber, amber_bg = (colors.HexColor(c) for c in ("#1f5f99", "#c98a00", "#fff6dc"))
+    blue, amber, amber_bg = (colors.HexColor(c) for c in ("#003e2d", "#c98a00", "#fff6dc"))  # Trent Green
     grey = colors.HexColor("#444444")
     width = 7.5 * inch - 12  # text width: letter paper, 0.5 inch margins
 
@@ -199,7 +199,7 @@ def build(output: Path = OUTPUT) -> Path:
         shot_w, shot_h = ImageReader(str(shot)).getSize()
 
         head = Table([[Image(str(ICON), 0.62 * inch, 0.62 * inch),
-                       [Paragraph("nmrproc 2D: quick user guide", title),
+                       [Paragraph("ExcaliNMR 2D: quick user guide", title),
                         Paragraph(f"Version {__version__} · COSY, HSQC, HMBC, NOESY and ROESY "
                                   "from Bruker spectrometers", subtitle)]]],
                      colWidths=[0.75 * inch, width - 0.75 * inch], hAlign="LEFT")
@@ -231,7 +231,7 @@ def build(output: Path = OUTPUT) -> Path:
             canvas.setFont("Helvetica", 8.5)
             canvas.setFillColor(colors.HexColor("#777777"))
             canvas.drawString(0.5 * inch, 0.35 * inch,
-                              f"nmrproc {__version__} 2D quick user guide")
+                              f"ExcaliNMR {__version__} 2D quick user guide")
             canvas.drawRightString(8.0 * inch, 0.35 * inch, f"Page {doc.page}")
             canvas.restoreState()
 
@@ -239,8 +239,8 @@ def build(output: Path = OUTPUT) -> Path:
         doc = SimpleDocTemplate(str(output), pagesize=letter, leftMargin=0.5 * inch,
                                 rightMargin=0.5 * inch, topMargin=0.5 * inch,
                                 bottomMargin=0.6 * inch,
-                                title=f"nmrproc {__version__}: 2D quick user guide",
-                                author="nmrproc project", invariant=True)
+                                title=f"ExcaliNMR {__version__}: 2D quick user guide",
+                                author="ExcaliNMR project", invariant=True)
         doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return output
 

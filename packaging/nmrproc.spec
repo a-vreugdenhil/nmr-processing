@@ -1,6 +1,8 @@
 # PyInstaller recipe for the installed builds. Run from the repository root:
 #     pyinstaller --noconfirm packaging/nmrproc.spec
-# Result: dist/nmrproc/ (Windows, Linux) or dist/nmrproc.app (macOS).
+# Result: dist/ExcaliNMR/ (Windows, Linux) or dist/ExcaliNMR.app (macOS).
+# The program is shown as ExcaliNMR; the Python package, the macOS bundle identifier and the
+# .nmrproc session type keep the original name so upgrades and file associations carry over.
 import os
 import re
 import sys
@@ -39,8 +41,8 @@ a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "launch.py")],
     pathex=[str(ROOT / "src")],
     # The GPL travels with every copy: LICENSE sits next to the program (Windows) or in
-    # nmrproc.app/Contents/Resources (macOS).
-    datas=collect_data_files("nmrproc", includes=["gui/resources/*.png"])
+    # ExcaliNMR.app/Contents/Resources (macOS).
+    datas=collect_data_files("nmrproc", includes=["gui/resources/*.png"])  # icon, splash
     + [(str(ROOT / "LICENSE"), ".")],
     # Matplotlib loads its file writers only when saving, so PyInstaller cannot see them:
     # list every one the program offers (beta 1 lacked PDF). --self-test writes each format.
@@ -58,39 +60,40 @@ exe = EXE(  # noqa: F821
     a.scripts,
     [],
     exclude_binaries=True,
-    name="nmrproc",
+    name="ExcaliNMR",
     console=False,  # a windowed app: no black console window
     icon=str(ICONS / ("nmrproc.icns" if sys.platform == "darwin" else "nmrproc.ico")),
     upx=False,
     codesign_identity=SIGN_IDENTITY if sys.platform == "darwin" else None,
     entitlements_file=str(ENTITLEMENTS) if SIGN_IDENTITY and sys.platform == "darwin" else None,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="nmrproc", upx=False)  # noqa: F821
+coll = COLLECT(exe, a.binaries, a.datas, name="ExcaliNMR", upx=False)  # noqa: F821
 
 if sys.platform == "darwin":
     app = BUNDLE(  # noqa: F821
         coll,
-        name="nmrproc.app",
+        name="ExcaliNMR.app",
         icon=str(ICONS / "nmrproc.icns"),
         bundle_identifier="io.github.a-vreugdenhil.nmrproc",
         version=NUMERIC_VERSION,
         info_plist={
-            "CFBundleDisplayName": "nmrproc",
+            "CFBundleName": "ExcaliNMR",
+            "CFBundleDisplayName": "ExcaliNMR",
             "CFBundleShortVersionString": NUMERIC_VERSION,
             "CFBundleVersion": NUMERIC_VERSION,
-            "NSHumanReadableCopyright": f"nmrproc {__version__}, Copyright 2026 A. Vreugdenhil, GPL-3.0-or-later",
+            "NSHumanReadableCopyright": f"ExcaliNMR {__version__}, Copyright 2026 A. Vreugdenhil, GPL-3.0-or-later",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "14.0",  # numpy, scipy and PySide6 wheels need 14+
-            # Double-clicking a .nmrproc session file in Finder opens it in nmrproc.
+            # Double-clicking a .nmrproc session file in Finder opens it in ExcaliNMR.
             "CFBundleDocumentTypes": [{
-                "CFBundleTypeName": "nmrproc session",
+                "CFBundleTypeName": "ExcaliNMR session",
                 "CFBundleTypeRole": "Editor",
                 "LSHandlerRank": "Owner",
                 "LSItemContentTypes": ["io.github.a-vreugdenhil.nmrproc.session"],
             }],
             "UTExportedTypeDeclarations": [{
                 "UTTypeIdentifier": "io.github.a-vreugdenhil.nmrproc.session",
-                "UTTypeDescription": "nmrproc session",
+                "UTTypeDescription": "ExcaliNMR session",
                 "UTTypeConformsTo": ["public.json", "public.data"],
                 "UTTypeTagSpecification": {"public.filename-extension": ["nmrproc"]},
             }],

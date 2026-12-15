@@ -1,6 +1,23 @@
 # Development notes
 
-Working notes for anyone (human or Claude) continuing work on `nmrproc`.
+Working notes for anyone (human or Claude) continuing work on ExcaliNMR (Python package
+`nmrproc`).
+
+**Name:** users see **ExcaliNMR** (`nmrproc.APP_NAME`): window titles, About box, dialogs,
+installers, app bundle, docs. Everything internal keeps `nmrproc`: the package and imports, the
+`python -m nmrproc` / `nmrproc` commands (`excalinmr` also works), `.nmrproc` session files and
+their format name, the error-log folder and `nmrproc.log`, the macOS bundle identifier and file
+type, the Windows AppId and file association, and the packaging file names
+(`nmrproc.spec`, `nmrproc.iss`, `packaging/icons/nmrproc.*`). Keep it that way so upgrades,
+settings and file associations carry over.
+
+**Branding:** concept "Peak Blade" (a sword whose blade is an NMR peak and whose crossguard is
+the baseline), Trent Green `#003e2d` (Pantone 3435C) and white. Masters in
+`packaging/branding/*.svg` (splash text is outlined, so no fonts are needed; wordmark fonts were
+Outfit and IBM Plex Mono). `python packaging/make_icons.py` rebuilds `packaging/icons/` and
+`src/nmrproc/gui/resources/` (window icon, `splash.png`, `splash@2x.png`). The splash
+(`gui/app.py`, `QSplashScreen`) shows before the heavy imports and draws its status line
+("Loading…", version) itself.
 Read this first, then `README.md` and `CONTRIBUTING.md`.
 
 ## 1. Project goal
@@ -30,10 +47,10 @@ fluent in git**, so git instructions must be explicit, step by step.
 | 2D session files and cross-peak picking/export | Done |
 | 2D crosshair (drop lines to the axis spectra) and File > Export image | Done |
 | 2D row/column slices for phasing | Done |
-| 2D user guide (`docs/nmrproc-2d-user-guide.pdf`, built by `docs/make_user_guide_2d.py`) | Done (first version) |
+| 2D user guide (`docs/ExcaliNMR-2d-user-guide.pdf`, built by `docs/make_user_guide_2d.py`) | Done (first version) |
 | Packaging: PyInstaller app, Windows installer, macOS DMG, release workflow | Done (unsigned beta; Mac signing ready but needs Apple credentials) |
 | macOS testing on real student machines | Not started |
-| User guide (`docs/nmrproc-1d-user-guide.pdf`) | Done (1D) |
+| User guide (`docs/ExcaliNMR-1d-user-guide.pdf`) | Done (1D) |
 
 Test suite: about 490 tests, about 5 minutes. Run `pytest -ra`.
 
@@ -340,7 +357,7 @@ installer build still runs `--self-test` on macOS).
 
 ## 9. Releases and installers
 
-Quick user guide: `docs/nmrproc-1d-user-guide.pdf`, built by
+Quick user guide: `docs/ExcaliNMR-1d-user-guide.pdf`, built by
 `python docs/make_user_guide.py` (needs the `dev` extras, which include reportlab; it
 screenshots the GUI offscreen from the glycan test data and clears the status bar so no
 local paths appear). Text lives in `SECTIONS`; every control it names must be listed in
@@ -348,7 +365,7 @@ local paths appear). Text lives in `SECTIONS`; every control it names must be li
 `main_window.py`. **Rebuild and commit the PDF whenever the version, a label or the layout
 changes** (at the latest before tagging a release).
 
-2D quick user guide: `docs/nmrproc-2d-user-guide.pdf`, built by
+2D quick user guide: `docs/ExcaliNMR-2d-user-guide.pdf`, built by
 `python docs/make_user_guide_2d.py` in the same way (screenshot of the glycan edited HSQC,
 `testdata/glycan-1d-2d/13`, zoomed, peaks picked at a 4 % lowest level and the crosshair on).
 Its `UI_LABELS` are checked against `gui/window2d.py`, `MAIN_WINDOW_LABELS` against

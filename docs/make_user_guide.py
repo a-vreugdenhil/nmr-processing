@@ -1,11 +1,11 @@
-"""Build the quick user guide: docs/nmrproc-1d-user-guide.pdf.
+"""Build the quick user guide: docs/ExcaliNMR-1d-user-guide.pdf.
 
 Run from the repository root after changing the program (button names, version, layout):
 
     pip install -e ".[dev]"
     python docs/make_user_guide.py
 
-It opens nmrproc without showing a window, takes the screenshots itself from the glycan test data,
+It opens ExcaliNMR without showing a window, takes the screenshots itself from the glycan test data,
 and writes the PDF using only the standard PDF fonts, so it works the same on Windows, macOS and
 Linux. Edit the text in ``SECTIONS`` below. Labels in **bold** that name buttons, check boxes or
 menu items should also be listed in ``UI_LABELS``: a test checks they still exist in the program.
@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "docs" / "nmrproc-1d-user-guide.pdf"
+OUTPUT = ROOT / "docs" / "ExcaliNMR-1d-user-guide.pdf"
 DATA = ROOT / "testdata" / "glycan-1d-2d" / "10"
 ICON = ROOT / "packaging" / "icons" / "nmrproc.png"
 SHOT_SIZE = (1300, 780)  # window size for the screenshot, in pixels
@@ -80,7 +80,7 @@ SECTIONS = [
      "tool off</b>. Click <b>Measure J: click two lines</b> and click two lines of the multiplet: "
      "the splitting in Hz is added to the table and drawn as a green arrow, and you can measure "
      "further pairs before pressing Esc. For an automatic reading, click <b>Analyse multiplet: "
-     "drag across it</b> and drag across the whole multiplet: nmrproc lists the lines and "
+     "drag across it</b> and drag across the whole multiplet: ExcaliNMR lists the lines and "
      "spacings and names simple patterns (d, t, q, dd and so on) with their J values. The "
      "<b>digital resolution</b> shown under the J table is a guide to precision; more zero "
      "filling gives finer values.")),
@@ -96,9 +96,9 @@ SECTIONS = [
 ZOOM_NOTE = (
     "While Zoom or Pan is switched on (its button looks pressed), clicking and dragging on the "
     "spectrum zooms or pans instead of setting the pivot, referencing, integrating or measuring "
-    "J. nmrproc switches them off when you start one of its tools, but if you zoom in partway "
+    "J. ExcaliNMR switches them off when you start one of its tools, but if you zoom in partway "
     "through, <b>click the magnifying glass (or arrows) again to switch it off</b> before you "
-    "carry on. A yellow banner above the plot shows which nmrproc tool is active; press "
+    "carry on. A yellow banner above the plot shows which ExcaliNMR tool is active; press "
     "<b>Esc</b> to finish with it.")
 
 
@@ -162,7 +162,7 @@ def build(output: Path = OUTPUT) -> Path:
 
     registerFontFamily("Helvetica", normal="Helvetica", bold="Helvetica-Bold",
                        italic="Helvetica-Oblique", boldItalic="Helvetica-BoldOblique")
-    blue, amber, amber_bg = (colors.HexColor(c) for c in ("#1f5f99", "#c98a00", "#fff6dc"))
+    blue, amber, amber_bg = (colors.HexColor(c) for c in ("#003e2d", "#c98a00", "#fff6dc"))  # Trent Green
     grey = colors.HexColor("#444444")
     width = 7.5 * inch - 12  # text width: letter paper, 0.5 inch margins
 
@@ -183,7 +183,7 @@ def build(output: Path = OUTPUT) -> Path:
         bar_width = 2.3 * inch
 
         head = Table([[Image(str(ICON), 0.62 * inch, 0.62 * inch),
-                       [Paragraph("nmrproc 1D: quick user guide", title),
+                       [Paragraph("ExcaliNMR 1D: quick user guide", title),
                         Paragraph(f"Version {__version__} · processing 1D Bruker NMR data",
                                   subtitle)]]],
                      colWidths=[0.75 * inch, width - 0.75 * inch], hAlign="LEFT")
@@ -203,7 +203,7 @@ def build(output: Path = OUTPUT) -> Path:
             colWidths=[bar_width + 0.2 * inch, width - bar_width - 0.2 * inch - 24])
         toolbar_row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                          ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-        note = [Paragraph("Important: switch off the zoom and pan tools before using nmrproc's "
+        note = [Paragraph("Important: switch off the zoom and pan tools before using ExcaliNMR's "
                           "tools", note_heading), Spacer(1, 4), toolbar_row, Spacer(1, 4),
                 Paragraph(ZOOM_NOTE, base)]
         box = Table([[note]], colWidths=[width])
@@ -221,7 +221,7 @@ def build(output: Path = OUTPUT) -> Path:
             canvas.saveState()
             canvas.setFont("Helvetica", 8.5)
             canvas.setFillColor(colors.HexColor("#777777"))
-            canvas.drawString(0.5 * inch, 0.35 * inch, f"nmrproc {__version__} quick user guide")
+            canvas.drawString(0.5 * inch, 0.35 * inch, f"ExcaliNMR {__version__} quick user guide")
             canvas.drawRightString(8.0 * inch, 0.35 * inch, f"Page {doc.page}")
             canvas.restoreState()
 
@@ -229,8 +229,8 @@ def build(output: Path = OUTPUT) -> Path:
         doc = SimpleDocTemplate(str(output), pagesize=letter, leftMargin=0.5 * inch,
                                 rightMargin=0.5 * inch, topMargin=0.5 * inch,
                                 bottomMargin=0.6 * inch,
-                                title=f"nmrproc {__version__}: 1D quick user guide",
-                                author="nmrproc project", invariant=True)
+                                title=f"ExcaliNMR {__version__}: 1D quick user guide",
+                                author="ExcaliNMR project", invariant=True)
         doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return output
 
