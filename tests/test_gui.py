@@ -86,7 +86,7 @@ def test_opening_data_shows_a_spectrum_with_high_ppm_on_the_left(window):
     assert left > right
     assert "1H" in window.info_label.text()
     assert window.auto_phase_button.isEnabled()
-    assert "nmrproc" in window.windowTitle()
+    assert "ExcaliNMR" in window.windowTitle()
 
 
 def test_line_broadening_changes_the_spectrum(window):
@@ -490,13 +490,13 @@ def record_messages(monkeypatch, which="critical"):
 
 
 def test_title_marks_unsaved_work_and_a_save_clears_it(window, tmp_path):
-    assert window.windowTitle().startswith(f"nmrproc {__version__} - ") and not window.windowTitle().endswith("*")
+    assert window.windowTitle().startswith(f"ExcaliNMR {__version__} - ") and not window.windowTitle().endswith("*")
     window.p0_slider.spin.setValue(40.0)
     assert window.windowTitle().endswith(" *")
     assert window.save_session_as(tmp_path / "lab1.nmrproc")
-    assert window.windowTitle() == f"nmrproc {__version__} - lab1.nmrproc"
+    assert window.windowTitle() == f"ExcaliNMR {__version__} - lab1.nmrproc"
     window.p0_slider.spin.setValue(41.0)
-    assert window.windowTitle() == f"nmrproc {__version__} - lab1.nmrproc *"
+    assert window.windowTitle() == f"ExcaliNMR {__version__} - lab1.nmrproc *"
     assert window.save_session()  # saves to the same file without asking
     assert not window.windowTitle().endswith("*")
 
@@ -533,7 +533,7 @@ def test_a_saved_session_reopens_with_everything_restored(window, qapp, tmp_path
     try:
         assert other.open_session(saved)
         assert other.session.snapshot() == expected
-        assert other.windowTitle() == f"nmrproc {__version__} - work.nmrproc"
+        assert other.windowTitle() == f"ExcaliNMR {__version__} - work.nmrproc"
         assert not other._is_dirty()
         assert other.integral_table.rowCount() == 2
         assert other.integral_table.item(1, 2).text() == "2.00  (ref)"
@@ -590,7 +590,7 @@ def test_a_broken_session_file_is_reported_and_current_work_is_kept(window, monk
     bad = tmp_path / "bad.nmrproc"
     bad.write_text("this is not a session", encoding="utf-8")
     assert window.open_session(bad) is False
-    assert len(shown) == 1 and "not a valid nmrproc session" in str(shown[0])
+    assert len(shown) == 1 and "not a valid ExcaliNMR session" in str(shown[0])
     assert window.session.settings.p0 == pytest.approx(33.0)  # untouched
 
 

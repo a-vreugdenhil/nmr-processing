@@ -23,7 +23,7 @@ def test_every_control_named_in_the_guide_exists(label):
 
 
 def test_the_committed_guide_exists():
-    pdf = ROOT / "docs" / "nmrproc-1d-user-guide.pdf"
+    pdf = ROOT / "docs" / "ExcaliNMR-1d-user-guide.pdf"
     assert pdf.exists() and pdf.read_bytes().startswith(b"%PDF")
 
 
