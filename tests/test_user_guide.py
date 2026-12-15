@@ -23,7 +23,7 @@ def test_every_control_named_in_the_guide_exists(label):
 
 
 def test_the_committed_guide_exists():
-    pdf = ROOT / "docs" / "nmrproc-1d-user-guide.pdf"
+    pdf = ROOT / "docs" / "ExcaliNMR-1d-user-guide.pdf"
     assert pdf.exists() and pdf.read_bytes().startswith(b"%PDF")
 
 
@@ -63,7 +63,7 @@ def test_main_window_controls_named_in_the_2d_guide_exist(label):
 
 
 def test_the_committed_2d_guide_exists():
-    pdf = ROOT / "docs" / "nmrproc-2d-user-guide.pdf"
+    pdf = ROOT / "docs" / "ExcaliNMR-2d-user-guide.pdf"
     assert pdf.exists() and pdf.read_bytes().startswith(b"%PDF")
 
 

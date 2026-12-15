@@ -1,7 +1,13 @@
-# nmrproc
+<img src="packaging/icons/nmrproc.png" alt="ExcaliNMR icon" width="96" align="right">
+
+# ExcaliNMR
 
 A simple, cross-platform (Windows + macOS) program for processing 1D and 2D Bruker NMR
 data, intended as a lightweight replacement for SpinWorks for undergraduate use.
+
+The name nods to Trent University's Excalibur; the icon is a sword whose blade is an NMR
+peak. The program was called nmrproc in its first betas, and the Python package, the
+`python -m nmrproc` command and saved `.nmrproc` session files keep that name.
 
 **Scope:** loading, apodization, zero filling, Fourier transform, phasing, baseline
 correction, referencing, peak picking/integration. No spectral simulation and no advanced
@@ -20,9 +26,9 @@ Installers for Windows and macOS (14 Sonoma or newer) are on the
 [Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases); no Python needed.
 The beta is not yet signed, so see [docs/INSTALL.md](docs/INSTALL.md) for the one-time
 first-launch steps. Report problems with *Help > Report a problem* in the program.
-New users: the two-page [quick user guide](docs/nmrproc-1d-user-guide.pdf) covers opening,
+New users: the two-page [quick user guide](docs/ExcaliNMR-1d-user-guide.pdf) covers opening,
 phasing, peak picking, integration and J-coupling measurement; the two-page
-[2D quick user guide](docs/nmrproc-2d-user-guide.pdf) covers COSY, HSQC, HMBC and NOESY spectra.
+[2D quick user guide](docs/ExcaliNMR-2d-user-guide.pdf) covers COSY, HSQC, HMBC and NOESY spectra.
 
 ## Development setup
 
@@ -133,10 +139,12 @@ to `process_1d(..., p0=..., p1=...)`.
   `main_window.py`, `widgets.py`, `app.py`, `support.py` (error log, version, help links)
 - `packaging/` – installer recipes (PyInstaller, Inno Setup for Windows, macOS disk image)
   and the app icon; built by `.github/workflows/release.yml`
+- `packaging/branding/` – SVG masters of the icon, mark and splash screen (Trent Green
+  `#003e2d` and white); `python packaging/make_icons.py` rebuilds every icon and splash image
 - `docs/INSTALL.md` – installation guide for testers
-- `docs/nmrproc-1d-user-guide.pdf` – quick user guide; rebuild it with
+- `docs/ExcaliNMR-1d-user-guide.pdf` – quick user guide; rebuild it with
   `python docs/make_user_guide.py` after changing the program
-- `docs/nmrproc-2d-user-guide.pdf` – 2D quick user guide; rebuild it with
+- `docs/ExcaliNMR-2d-user-guide.pdf` – 2D quick user guide; rebuild it with
   `python docs/make_user_guide_2d.py` after changing the 2D window
 - `tests/` – automated tests (run on Windows, macOS, and Linux in CI)
 - `testdata/` – real Bruker data sets (1H and 31P) used to check results against TopSpin
@@ -173,13 +181,13 @@ Use `pathlib` for all paths, no Windows-only libraries, no hard-coded path separ
 
 Copyright (C) 2026 A. Vreugdenhil.
 
-nmrproc is free software: you can redistribute it and/or modify it under the terms of the
+ExcaliNMR is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of
 the License, or (at your option) any later version. It is distributed in the hope that it will
 be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
 FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE` for the full text.
 
-In short: anyone may use, study, share and modify nmrproc, but anyone who distributes it, or a
+In short: anyone may use, study, share and modify ExcaliNMR, but anyone who distributes it, or a
 modified version, must do so under the same license, with the source code and with the
 copyright notices kept. Copies released before 14 December 2026 (including the 0.1.0b1 and
 0.1.0b2 betas) were released under the MIT License.

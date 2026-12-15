@@ -8,7 +8,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolb
 from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from nmrproc import __version__
+from nmrproc import APP_NAME, __version__
 from nmrproc.coupling import analyse_multiplet, hz_per_point, nearest_line
 from nmrproc.export import couplings_to_csv, integrals_to_csv, peaks_to_csv, spectrum_to_csv
 from nmrproc.gui import support
@@ -99,7 +99,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._saved_snapshot = None  # what the session looked like when last loaded or saved
         self._windows_2d = []  # open 2D windows (kept here so they are not garbage collected)
         self._image_options = None  # last choices in Export image (format, dpi, size)
-        self.setWindowTitle(f"nmrproc {__version__}")
+        self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(1250, 760)
         self.setAcceptDrops(True)
         self._pivot_timer = QtCore.QTimer(self, singleShot=True, interval=PIVOT_SHOW_MS)
@@ -163,7 +163,7 @@ class MainWindow(QtWidgets.QMainWindow):
         help_menu = self.menuBar().addMenu("&Help")
         self.report_action = action("&Report a problem...", self.report_problem)
         self.log_action = action("Show error &log folder", self.show_log_folder)
-        self.about_action = action("&About nmrproc", self.show_about)
+        self.about_action = action(f"&About {APP_NAME}", self.show_about)
         self.about_action.setMenuRole(QtGui.QAction.MenuRole.AboutRole)  # app menu on macOS
         help_menu.addAction(self.report_action)
         help_menu.addAction(self.log_action)
@@ -187,12 +187,12 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def about_text(self) -> str:
         details = support.version_info().replace("\n", "<br>")
-        return (f"<h3>nmrproc {__version__}</h3>"
+        return (f"<h3>{APP_NAME} {__version__}</h3>"
                 "<p>Simple 1D and 2D NMR processing of Bruker data for students: an open-source, "
                 "cross-platform alternative to SpinWorks.</p>"
                 f"<p><a href='{support.HOMEPAGE_URL}'>{support.HOMEPAGE_URL}</a></p>"
                 "<p>Copyright &copy; 2026 A. Vreugdenhil.</p>"
-                "<p>nmrproc is free software: you can redistribute it and/or modify it under "
+                f"<p>{APP_NAME} is free software: you can redistribute it and/or modify it under "
                 "the terms of the GNU General Public License, version 3 or (at your option) "
                 "any later version. It comes with ABSOLUTELY NO WARRANTY. See the "
                 "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL</a> or the "
@@ -202,7 +202,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 f"<p style='color:#555'>{details}</p>")
 
     def show_about(self):
-        QtWidgets.QMessageBox.about(self, "About nmrproc", self.about_text())
+        QtWidgets.QMessageBox.about(self, f"About {APP_NAME}", self.about_text())
 
     def _build_ui(self):
         central = QtWidgets.QWidget()
@@ -1037,10 +1037,10 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _update_title(self):
         if not self.session.loaded:
-            self.setWindowTitle(f"nmrproc {__version__}")
+            self.setWindowTitle(f"{APP_NAME} {__version__}")
             return
         label = self._session_path.name if self._session_path else self._experiment_name
-        self.setWindowTitle(f"nmrproc {__version__} - {label}"
+        self.setWindowTitle(f"{APP_NAME} {__version__} - {label}"
                             + (" *" if self._is_dirty() else ""))
 
     def _ask_unsaved(self) -> str:
@@ -1090,7 +1090,7 @@ class MainWindow(QtWidgets.QMainWindow):
         if not self.session.loaded:
             return False
         path = path or self._ask_save_path("Save session", f"{self._experiment_name}{EXTENSION}",
-                                           f"nmrproc sessions (*{EXTENSION})")
+                                           f"{APP_NAME} sessions (*{EXTENSION})")
         if not path:
             return False
         path = Path(path)
@@ -1114,7 +1114,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def open_session_dialog(self):
         path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, "Open session", self._save_dir, f"nmrproc sessions (*{EXTENSION})")
+            self, "Open session", self._save_dir, f"{APP_NAME} sessions (*{EXTENSION})")
         if not path:
             return
         if self._is_2d_session(path):

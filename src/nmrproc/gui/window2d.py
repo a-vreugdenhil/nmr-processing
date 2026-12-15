@@ -13,7 +13,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolb
 from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from nmrproc import __version__
+from nmrproc import APP_NAME, __version__
 from nmrproc.export import cross_peaks_to_csv
 from nmrproc.gui.image_export import CM_PER_INCH, ExportImageDialog, ImageOptions, save_figure_image
 from nmrproc.gui.session2d import (
@@ -115,7 +115,7 @@ class Window2D(QtWidgets.QMainWindow):
         self.statusBar().showMessage("Move the mouse over the spectrum to read off shifts.")
 
     def _update_title(self):
-        title = f"nmrproc {__version__} - 2D: {self._name}"
+        title = f"{APP_NAME} {__version__} - 2D: {self._name}"
         if self._session_path is not None:
             title += f" ({self._session_path.name})"
         self.setWindowTitle(title + (" *" if self._is_dirty() else ""))
@@ -1137,7 +1137,7 @@ class Window2D(QtWidgets.QMainWindow):
 
     def save_session_as(self, path=None) -> bool:
         path = path or self._ask_save_path("Save 2D session", f"{self._default_stem()}{EXTENSION}",
-                                           f"nmrproc sessions (*{EXTENSION})")
+                                           f"{APP_NAME} sessions (*{EXTENSION})")
         if not path:
             return False
         path = Path(path)

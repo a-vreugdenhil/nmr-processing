@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nmrproc"
 dynamic = ["version"]
-description = "Simple 1D/2D Bruker NMR processing for students (a SpinWorks alternative)"
+description = "ExcaliNMR: simple 1D/2D Bruker NMR processing for students (a SpinWorks alternative)"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -18,6 +18,7 @@ dev = ["pytest", "ruff", "PySide6", "reportlab"]  # reportlab: docs/make_user_gu
 
 [project.gui-scripts]
 nmrproc = "nmrproc.gui.app:main"
+excalinmr = "nmrproc.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
