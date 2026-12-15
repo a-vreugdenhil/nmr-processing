@@ -38,7 +38,10 @@ EXCLUDES = [
 a = Analysis(  # noqa: F821
     [str(ROOT / "packaging" / "launch.py")],
     pathex=[str(ROOT / "src")],
-    datas=collect_data_files("nmrproc", includes=["gui/resources/*.png"]),
+    # The GPL travels with every copy: LICENSE sits next to the program (Windows) or in
+    # nmrproc.app/Contents/Resources (macOS).
+    datas=collect_data_files("nmrproc", includes=["gui/resources/*.png"])
+    + [(str(ROOT / "LICENSE"), ".")],
     # Matplotlib loads its file writers only when saving, so PyInstaller cannot see them:
     # list every one the program offers (beta 1 lacked PDF). --self-test writes each format.
     hiddenimports=["matplotlib.backends.backend_qtagg", "matplotlib.backends.backend_agg",
@@ -75,7 +78,7 @@ if sys.platform == "darwin":
             "CFBundleDisplayName": "nmrproc",
             "CFBundleShortVersionString": NUMERIC_VERSION,
             "CFBundleVersion": NUMERIC_VERSION,
-            "NSHumanReadableCopyright": f"nmrproc {__version__}, MIT License",
+            "NSHumanReadableCopyright": f"nmrproc {__version__}, Copyright 2026 A. Vreugdenhil, GPL-3.0-or-later",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "14.0",  # numpy, scipy and PySide6 wheels need 14+
             # Double-clicking a .nmrproc session file in Finder opens it in nmrproc.

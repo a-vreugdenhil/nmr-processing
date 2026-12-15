@@ -191,7 +191,13 @@ class MainWindow(QtWidgets.QMainWindow):
                 "<p>Simple 1D and 2D NMR processing of Bruker data for students: an open-source, "
                 "cross-platform alternative to SpinWorks.</p>"
                 f"<p><a href='{support.HOMEPAGE_URL}'>{support.HOMEPAGE_URL}</a></p>"
-                "<p>MIT License. This is a beta: please report problems with "
+                "<p>Copyright &copy; 2026 A. Vreugdenhil.</p>"
+                "<p>nmrproc is free software: you can redistribute it and/or modify it under "
+                "the terms of the GNU General Public License, version 3 or (at your option) "
+                "any later version. It comes with ABSOLUTELY NO WARRANTY. See the "
+                "<a href='https://www.gnu.org/licenses/gpl-3.0.html'>GNU GPL</a> or the "
+                "LICENSE file that came with the program.</p>"
+                "<p>This is a beta: please report problems with "
                 "Help &gt; Report a problem.</p>"
                 f"<p style='color:#555'>{details}</p>")
 
