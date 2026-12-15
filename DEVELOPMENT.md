@@ -476,4 +476,5 @@ are untested until credentials exist; do a trial build first.
    view the toolbar remembered (after opening a session, the saved zoom). `gui/toolbar.py`
    `PlotToolbar` makes Home call the window's full view (`MainWindow.reset_view`; in the 2D
    window `refresh(reset_view=True)`), keeping Back/Forward history; tests in
-   `tests/test_home_button.py`.
+   `tests/test_home_button.py` (1D and 2D). Merged into `main` locally (version line and 1D
+   guide PDF conflict: kept `main`'s 0.2.0a1, rebuilt the guide).

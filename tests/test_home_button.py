@@ -96,3 +96,39 @@ def test_home_button_says_what_it_does(window):
     assert isinstance(window.toolbar, PlotToolbar)
     home = [a for a in window.toolbar.actions() if a.text() == "Home"]
     assert home and home[0].toolTip() == HOME_TOOLTIP
+
+
+# ---- the 2D window ------------------------------------------------------------------------------
+
+HSQC = DATA / "glycan-1d-2d" / "13"
+
+
+@pytest.mark.skipif(not HSQC.exists(), reason="2D test data not present")
+def test_2d_home_shows_the_full_spectrum_after_opening_a_saved_session(qapp, tmp_path,
+                                                                        monkeypatch):
+    from nmrproc.gui.sessionfile import read_session_file
+    from nmrproc.gui.window2d import Window2D
+
+    monkeypatch.setattr(Window2D, "_ask_unsaved", lambda self: "discard")
+    win = Window2D(HSQC)
+    win.show()
+    qapp.processEvents()
+    full_x, full_y = sorted(win.ax.get_xlim()), sorted(win.ax.get_ylim())
+    win.ax.set_xlim(5.0, 4.0)
+    win.ax.set_ylim(90.0, 70.0)
+    saved = tmp_path / "hsqc.nmrproc"
+    assert win.save_session(saved)
+    win.close()
+    other = Window2D(HSQC, session_data=read_session_file(saved), session_path=saved)
+    other.show()
+    try:
+        qapp.processEvents()
+        assert sorted(other.ax.get_xlim()) == pytest.approx([4.0, 5.0])  # opens as saved
+        other.toolbar.push_current()  # what the zoom tool does first
+        other.ax.set_xlim(4.7, 4.5)
+        other.toolbar.home()
+        assert sorted(other.ax.get_xlim()) == pytest.approx(full_x)
+        assert sorted(other.ax.get_ylim()) == pytest.approx(full_y)
+        assert isinstance(other.toolbar, PlotToolbar)
+    finally:
+        other.close()

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -25,6 +25,7 @@ from nmrproc.gui.session2d import (
 )
 from nmrproc.gui.sessionfile import EXTENSION
 from nmrproc.gui.sessionfile2d import apply_session_2d, resolve_trace, save_session_2d
+from nmrproc.gui.toolbar import PlotToolbar
 from nmrproc.gui.widgets import SliderSpin
 
 WINDOW_CHOICES = (  # (menu text, engine name)
@@ -198,7 +199,8 @@ class Window2D(QtWidgets.QMainWindow):
         self.ax_top = self.figure.add_subplot(grid[0, 1], sharex=self.ax)
         self.ax_side = self.figure.add_subplot(grid[1, 0], sharey=self.ax)
         self.canvas = FigureCanvasQTAgg(self.figure)
-        self.toolbar = NavigationToolbar2QT(self.canvas, self)
+        # Home shows the whole 2D spectrum, like "Show full spectrum" (not a session's zoom).
+        self.toolbar = PlotToolbar(self.canvas, self, lambda: self.refresh(reset_view=True))
         for trace_ax in (self.ax_top, self.ax_side):
             trace_ax.set_axis_off()
         self.ax.yaxis.tick_right()
