@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6 import QtCore, QtGui, QtWidgets
 
@@ -21,6 +21,7 @@ from nmrproc.gui.sessionfile import (
     resolve_data_path,
     save_session,
 )
+from nmrproc.gui.toolbar import PlotToolbar
 from nmrproc.gui.widgets import SliderSpin
 from nmrproc.integration import integral_curve
 
@@ -212,7 +213,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.figure = Figure(layout="constrained")
         self.ax = self.figure.add_subplot()
         self.canvas = FigureCanvasQTAgg(self.figure)
-        self.toolbar = NavigationToolbar2QT(self.canvas, self)
+        self.toolbar = PlotToolbar(self.canvas, self, self.reset_view)
         self._style_axes()
         self.ax.callbacks.connect("xlim_changed", self._on_xlim_changed)
         self.canvas.mpl_connect("motion_notify_event", self._on_motion)
