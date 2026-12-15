@@ -58,6 +58,17 @@ def test_window_title_and_about_show_the_version(window):
     assert __version__ in window.about_text() and support.HOMEPAGE_URL in window.about_text()
 
 
+def test_about_and_packaging_carry_the_gpl_notices(window):
+    """GPL 3, section 5(d): the About box shows the copyright, the license and no warranty."""
+    about = window.about_text()
+    assert "Copyright" in about and "GNU General Public License" in about
+    assert "NO WARRANTY" in about and "MIT" not in about
+    root = Path(__file__).resolve().parent.parent
+    assert "GNU GENERAL PUBLIC LICENSE" in (root / "LICENSE").read_text(encoding="utf-8")
+    spec = (root / "packaging" / "nmrproc.spec").read_text(encoding="utf-8")
+    assert '(str(ROOT / "LICENSE"), ".")' in spec
+
+
 # ---- help menu ---------------------------------------------------------------------------
 
 def test_report_a_problem_opens_the_issue_page_and_copies_details(window, monkeypatch):

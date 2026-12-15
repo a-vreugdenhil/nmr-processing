@@ -10,7 +10,7 @@ Python replacement for SpinWorks, aimed at undergraduates processing simple
 **Bruker 1D and 2D** data. Out of scope: simulation, complex or exotic
 experiments. Priorities: matches TopSpin output, simple GUI, sustainable code.
 
-Repo: https://github.com/a-vreugdenhil/nmr-processing (public, MIT).
+Repo: https://github.com/a-vreugdenhil/nmr-processing (public, GPL-3.0-or-later since 14 Dec 2026; MIT before).
 Maintainer: Andrew (GitHub `a-vreugdenhil`): comfortable with Python, **not
 fluent in git**, so git instructions must be explicit, step by step.
 
