@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "nmrproc"
 dynamic = ["version"]
 description = "Simple 1D/2D Bruker NMR processing for students (a SpinWorks alternative)"
 readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "matplotlib", "nmrglue"]
 

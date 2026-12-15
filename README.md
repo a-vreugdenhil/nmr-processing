@@ -168,4 +168,15 @@ Use `pathlib` for all paths, no Windows-only libraries, no hard-coded path separ
 
 ## License
 
-MIT, see `LICENSE`.
+Copyright (C) 2026 A. Vreugdenhil.
+
+nmrproc is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. It is distributed in the hope that it will
+be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See `LICENSE` for the full text.
+
+In short: anyone may use, study, share and modify nmrproc, but anyone who distributes it, or a
+modified version, must do so under the same license, with the source code and with the
+copyright notices kept. Copies released before 14 December 2026 (including the 0.1.0b1 and
+0.1.0b2 betas) were released under the MIT License.
