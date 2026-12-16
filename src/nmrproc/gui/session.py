@@ -103,7 +103,8 @@ class Session:
         return self.fid is not None
 
     def load(self, path) -> FID:
-        """Load a 1D Bruker experiment folder and reset all settings and integrals."""
+        """Load a 1D experiment (Bruker or Varian folder, JCAMP-DX file) and reset all settings
+        and integrals."""
         self.fid = load_fid_1d(path)
         self.data_path = Path(path).resolve()
         self.settings = Settings()
@@ -112,6 +113,8 @@ class Session:
         self.reference_value = 1.0
         self.topspin_reference = 0.0
         self._start_from_topspin(path)
+        if self.fid.processed:  # an already processed spectrum: show it as it was
+            self.settings.window, self.settings.lb_hz = "none", 0.0
         self.settings.pivot = self._tallest_peak_fraction()
         self.settings.mixed_sign = is_mixed_sign_experiment(self.fid.pulse_program)
         return self.fid

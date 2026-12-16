@@ -273,14 +273,22 @@ class Session2D:
         return spec.ppm_f1, skyline(spec.data, axis=1)
 
     def partner_1d_folders(self) -> dict[str, list[Path]]:
-        """1D experiments in the same sample folder, grouped by nucleus (e.g. {'1H': [...]})."""
+        """1D experiments in the same sample folder, grouped by nucleus (e.g. {'1H': [...]}).
+
+        Bruker: the numbered experiment folders; Varian: the other .fid folders beside it."""
         found: dict[str, list[Path]] = {}
         if self.data_path is None:
             return found
         from nmrproc.io import load_fid_1d
+        from nmrproc.varian import is_varian_folder
 
-        siblings = [p for p in self.data_path.parent.iterdir() if p.is_dir() and p.name.isdigit()]
-        for folder in sorted(siblings, key=lambda p: int(p.name)):
+        def experiment(p):  # Bruker numbered folders, or Varian .fid folders of the same sample
+            return p.is_dir() and (p.name.isdigit() or is_varian_folder(p))
+
+        siblings = [p for p in self.data_path.parent.iterdir() if experiment(p)]
+        for folder in sorted(siblings, key=lambda p: (not p.name.isdigit(),
+                                                      int(p.name) if p.name.isdigit() else 0,
+                                                      p.name)):
             try:
                 if dimensions(folder) != 1:
                     continue

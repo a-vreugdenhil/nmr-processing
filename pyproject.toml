@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nmrproc"
 dynamic = ["version"]
-description = "ExcaliNMR: simple 1D/2D Bruker NMR processing for students (a SpinWorks alternative)"
+description = "ExcaliNMR: simple 1D/2D NMR processing (Bruker, Varian, JCAMP-DX) for students (a SpinWorks alternative)"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]

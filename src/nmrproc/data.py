@@ -20,6 +20,7 @@ class FID:
     title: str = ""
     path: str = ""
     pulse_program: str = ""  # Bruker PULPROG, e.g. 'zg30' or 'jmod'
+    processed: bool = False  # rebuilt from an already processed spectrum (JCAMP-DX XYDATA)
 
 
 @dataclass

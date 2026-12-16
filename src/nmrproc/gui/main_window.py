@@ -26,6 +26,7 @@ from nmrproc.gui.toolbar import PlotToolbar
 from nmrproc.gui.widgets import SliderSpin
 from nmrproc.integration import integral_curve
 from nmrproc.io import dimensions
+from nmrproc.jcamp import EXTENSIONS as _JCAMP_EXTENSIONS
 
 MAX_PEAK_LABELS = 80  # label at most this many peaks in view, tallest first
 MIN_LABEL_SPACING_PX = 12  # skip a label that would overlap a taller peak's label
@@ -111,7 +112,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._fit_timer.timeout.connect(self._deferred_fit)
         self._build_menu()
         self._build_ui()
-        self.statusBar().showMessage("Open a Bruker experiment folder (File > Open) to begin.")
+        self.statusBar().showMessage(
+            "Open a Bruker or Varian experiment folder, or a JCAMP-DX file (File menu), to begin.")
 
     # ---- construction ------------------------------------------------------------------
 
@@ -127,6 +129,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.open_action = action("&Open experiment folder...", self.open_dialog,
                                   QtGui.QKeySequence.StandardKey.Open)
+        self.open_file_action = action("Open JCAMP-DX &file (.dx, .jdx)...",
+                                       self.open_file_dialog)
         self.open_session_action = action("Open &session...", self.open_session_dialog,
                                           QtGui.QKeySequence("Ctrl+Shift+O"))
         self.save_action = action("&Save session", self.save_session,
@@ -148,6 +152,7 @@ class MainWindow(QtWidgets.QMainWindow):
                      self.export_couplings_action, self.export_image_action):
             item.setEnabled(False)
         file_menu.addAction(self.open_action)
+        file_menu.addAction(self.open_file_action)
         file_menu.addAction(self.open_session_action)
         file_menu.addSeparator()
         file_menu.addAction(self.save_action)
@@ -551,7 +556,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def open_dialog(self):
         path = QtWidgets.QFileDialog.getExistingDirectory(
-            self, "Choose a Bruker experiment folder (contains 'fid' or 'ser', and 'acqus')",
+            self, "Choose an experiment folder (Bruker: contains 'acqus'; Varian: a .fid folder)",
             self._last_dir
         )
         if not path:
@@ -559,6 +564,14 @@ class MainWindow(QtWidgets.QMainWindow):
         if self._is_2d(path):
             self.open_2d(path)  # opens its own window: the 1D work is untouched
         elif self._confirm_discard():
+            self.load_path(path)
+
+    def open_file_dialog(self):
+        """Open a JCAMP-DX file: an FID or a processed spectrum (e.g. from a benchtop NMR)."""
+        path, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Open a JCAMP-DX file", self._last_dir,
+            "JCAMP-DX files (*.dx *.jdx *.jcamp *.DX *.JDX);;All files (*)")
+        if path and self._confirm_discard():
             self.load_path(path)
 
     @staticmethod
@@ -582,7 +595,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 self, "Could not open 2D data",
                 f"{path}\n\n{exc}\n\nThis 2D data set could not be processed. COSY "
                 "(magnitude), HSQC (echo-antiecho), NOESY and ROESY (States, States-TPPI) are "
-                "supported.")
+                "supported, from Bruker and Varian spectrometers.")
             return False
         QtWidgets.QApplication.restoreOverrideCursor()
         self._windows_2d.append(window)
@@ -609,12 +622,15 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.critical(
                 self,
                 "Could not open data",
-                f"{path}\n\n{exc}\n\nPlease choose a Bruker experiment folder: the numbered "
-                "one that directly contains 'acqus' and 'fid' (1D) or 'ser' (2D).",
+                f"{path}\n\n{exc}\n\nPlease choose a Bruker experiment folder (the numbered "
+                "one that directly contains 'acqus' and 'fid' or 'ser'), a Varian experiment "
+                "folder (ending in .fid, containing 'procpar' and 'fid'), or a JCAMP-DX file "
+                "(.dx, .jdx).",
             )
             return False
         self._last_dir = str(Path(path).parent)
-        self._experiment_name = Path(path).parent.name or Path(path).name
+        self._experiment_name = (Path(path).stem if Path(path).is_file() else
+                                 Path(path).parent.name or Path(path).name)
         title = fid.title.splitlines()[0] if fid.title else ""
         self.info_label.setText(
             f"{title}\n{fid.nucleus}, {fid.bf_mhz:.2f} MHz, "
@@ -1153,11 +1169,21 @@ class MainWindow(QtWidgets.QMainWindow):
         return True
 
     def _ask_locate_data(self, missing) -> str | None:
-        """The session's data folder was not found: let the user point to it."""
+        """The session's data folder (or JCAMP-DX file) was not found: let the user point to it."""
+        if str(missing or "").lower().endswith(_JCAMP_EXTENSIONS):
+            QtWidgets.QMessageBox.information(
+                self, "Data file not found",
+                f"The data file this session used could not be found:\n{missing}\n\n"
+                "Please choose the JCAMP-DX file.")
+            path, _ = QtWidgets.QFileDialog.getOpenFileName(
+                self, "Locate the JCAMP-DX file", self._last_dir,
+                "JCAMP-DX files (*.dx *.jdx *.jcamp *.DX *.JDX);;All files (*)")
+            return path or None
         QtWidgets.QMessageBox.information(
             self, "Data folder not found",
             f"The data folder this session used could not be found:\n{missing}\n\n"
-            "Please choose the experiment folder (the one containing 'acqus' and 'fid' or 'ser').")
+            "Please choose the experiment folder (Bruker: the one containing 'acqus' and 'fid' "
+            "or 'ser'; Varian: the .fid folder).")
         path = QtWidgets.QFileDialog.getExistingDirectory(
             self, "Locate the experiment folder", self._last_dir)
         return path or None
