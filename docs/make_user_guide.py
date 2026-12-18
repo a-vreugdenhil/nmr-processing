@@ -26,7 +26,8 @@ SHOT_SIZE = (1300, 780)  # window size for the screenshot, in pixels
 # Every button, check box and menu item named in the guide. tests/test_user_guide.py checks
 # that each one still appears in the program, so the guide cannot quietly go out of date.
 UI_LABELS = [
-    "Open experiment folder", "Open JCAMP-DX &file", "Open &session", "Auto phase", "Reset", "Zero order",
+    "Open experiment folder", "Open JCAMP-DX &file", "&New window", "Open &session",
+    "Auto phase", "Reset", "Zero order",
     "Flip 180°", "Mixed-sign peaks (JMOD, APT, DEPT)",
     "First order", "Click spectrum to set pivot", "Correct baseline", "Smooth curve",
     "Polynomial", "Flexibility", "Flexible", "Stiff",
@@ -43,7 +44,9 @@ SECTIONS = [
      "and select the <b>numbered</b> experiment folder, for example <b>10</b>, that contains the "
      "fid file (Varian data: the folder whose name ends in <b>.fid</b>). Benchtop JCAMP-DX files "
      "(.dx, .jdx) open with <b>File > Open JCAMP-DX file</b>. You can also drag a folder or file "
-     "onto the window. The spectrum is Fourier "
+     "onto the window. To compare spectra, open each in its own window with <b>File > New "
+     "window</b>; the <b>Window</b> menu arranges them and can link their zoom. The spectrum "
+     "is Fourier "
      "transformed straight away using the window function and zero filling shown in the Process "
      "tab, which you can change at any time. A saved session reopens with <b>File > Open "
      "session</b>.")),

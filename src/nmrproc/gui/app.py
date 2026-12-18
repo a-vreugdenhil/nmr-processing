@@ -23,13 +23,19 @@ def _open_path(window, path: str) -> None:
 
 def make_file_open_filter(window):
     """An event filter that opens files double-clicked in the macOS Finder (or dropped on the
-    Dock icon): macOS delivers these as events rather than on the command line."""
+    Dock icon): macOS delivers these as events rather than on the command line.
+
+    The file goes to ``window`` if it is still empty, else to another empty 1D window or a new
+    one, so opening a file never replaces work that is already open."""
     from PySide6 import QtCore
+
+    from nmrproc.gui.windows import registry
 
     class FileOpenFilter(QtCore.QObject):
         def eventFilter(self, obj, event):
             if event.type() == QtCore.QEvent.Type.FileOpen:
-                _open_path(window, event.file())
+                alive = window if registry().is_open(window) else None
+                registry().open_path(event.file(), preferred=alive)
                 return True
             return False
 
@@ -172,17 +178,21 @@ def main(argv=None) -> int:
     splash = show_splash(app)
 
     from nmrproc.gui.main_window import MainWindow
+    from nmrproc.gui.windows import registry
 
     support.install_crash_handler()
     window = MainWindow()
+    registry().register(window, own=True)  # File > New window adds more
     window.show()
     if splash is not None:
         splash.finish(window)
 
     opener = make_file_open_filter(window)
     app.installEventFilter(opener)
-    if len(argv) > 1:  # optional: a data folder or a saved session given on the command line
+    if len(argv) > 1:  # optional: data folders, JCAMP-DX files or sessions on the command line
         _open_path(window, argv[1])
+        for extra in argv[2:]:  # each further one in a window of its own
+            registry().open_path(extra, preferred=window)
     return app.exec()
 
 

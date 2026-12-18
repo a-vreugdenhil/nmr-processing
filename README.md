@@ -15,12 +15,12 @@ peak. The program was called nmrproc in its first betas, and the Python package,
 correction, referencing, peak picking/integration. No spectral simulation and no advanced
 multi-dimensional experiments.
 
-**Status:** very preliminary. The 1D processing engine is in place and checked against
-TopSpin on real data (loading, window functions, zero filling, Fourier transform, phasing,
-baseline correction, referencing, peak picking, integration), and a 1D window (PySide6 +
-matplotlib) lets you open a Bruker folder and do all of this interactively, including
-integration, chemical-shift referencing, saving and reopening sessions, and CSV export of the
-spectrum, peaks and integrals. 2D processing is still to come.
+**Status:** beta. 1D processing (window functions, zero filling, Fourier transform, phasing,
+baseline correction, referencing, peak picking, integration, J couplings) and 2D processing
+(COSY, HSQC, HMBC, NOESY, ROESY) are in place and checked against TopSpin on real data, with
+sessions, CSV and image export. Several 1D spectra can be open at once, each in its own
+window (Window menu: arrange stacked or side by side, link the zoom). What each tester version
+added: [CHANGELOG.md](CHANGELOG.md).
 
 ## Installing (beta)
 
@@ -144,7 +144,7 @@ to `process_1d(..., p0=..., p1=...)`.
 - `src/nmrproc/anonymize.py` – removes user, computer and sample names from Bruker test data
 - `src/nmrproc/gui/` – user interface, kept separate from the processing code: `session.py`
   (settings and pipeline, no Qt), `sessionfile.py` (save/reopen sessions, no Qt),
-  `main_window.py`, `widgets.py`, `app.py`, `support.py` (error log, version, help links)
+  `windows.py` (several windows: Window menu, Quit, linked zoom), `main_window.py`, `widgets.py`, `app.py`, `support.py` (error log, version, help links)
 - `packaging/` – installer recipes (PyInstaller, Inno Setup for Windows, macOS disk image)
   and the app icon; built by `.github/workflows/release.yml`
 - `packaging/branding/` – SVG masters of the icon, mark and splash screen (Trent Green
