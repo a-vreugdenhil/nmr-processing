@@ -76,3 +76,22 @@ def test_the_2d_guide_builds_without_personal_paths(tmp_path):
     data = out.read_bytes()
     assert data.startswith(b"%PDF") and len(data) > 50_000  # includes the screenshot
     assert str(Path.home()).encode() not in data and str(ROOT).encode() not in data
+
+
+# ---- the installation guide (docs/make_install_guide.py) -----------------------------------------
+
+
+def test_the_install_guide_pdf_builds_from_install_md(tmp_path):
+    pytest.importorskip("reportlab")
+    spec = importlib.util.spec_from_file_location("make_install_guide",
+                                                  ROOT / "docs" / "make_install_guide.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    kinds = [b[0] for b in module.blocks((ROOT / "docs" / "INSTALL.md").read_text("utf-8"))]
+    assert kinds[0] == "title" and kinds.count("heading") >= 4 and "number" in kinds
+    out = module.build(tmp_path / "install.pdf")
+    data = out.read_bytes()
+    assert data.startswith(b"%PDF") and str(ROOT).encode() not in data
+    assert (ROOT / "docs" / "ExcaliNMR-install-guide.pdf").exists()
+    link = module.inline("[What's new](../CHANGELOG.md) and [guide](ExcaliNMR-1d-user-guide.pdf)")
+    assert "blob/main/CHANGELOG.md" in link and "blob/main/docs/ExcaliNMR-1d-user-guide.pdf" in link
