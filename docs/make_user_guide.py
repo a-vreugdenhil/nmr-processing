@@ -26,7 +26,7 @@ SHOT_SIZE = (1300, 780)  # window size for the screenshot, in pixels
 # Every button, check box and menu item named in the guide. tests/test_user_guide.py checks
 # that each one still appears in the program, so the guide cannot quietly go out of date.
 UI_LABELS = [
-    "Open experiment folder", "Open &session", "Auto phase", "Reset", "Zero order",
+    "Open experiment folder", "Open JCAMP-DX &file", "Open &session", "Auto phase", "Reset", "Zero order",
     "Flip 180°", "Mixed-sign peaks (JMOD, APT, DEPT)",
     "First order", "Click spectrum to set pivot", "Correct baseline", "Smooth curve",
     "Polynomial", "Flexibility", "Flexible", "Stiff",
@@ -41,7 +41,9 @@ SECTIONS = [
     ("1. Open a spectrum",
      ("Choose <b>File > Open experiment folder</b> (or the button at the top of the Process tab) "
      "and select the <b>numbered</b> experiment folder, for example <b>10</b>, that contains the "
-     "fid file. You can also drag that folder onto the window. The spectrum is Fourier "
+     "fid file (Varian data: the folder whose name ends in <b>.fid</b>). Benchtop JCAMP-DX files "
+     "(.dx, .jdx) open with <b>File > Open JCAMP-DX file</b>. You can also drag a folder or file "
+     "onto the window. The spectrum is Fourier "
      "transformed straight away using the window function and zero filling shown in the Process "
      "tab, which you can change at any time. A saved session reopens with <b>File > Open "
      "session</b>.")),
@@ -184,7 +186,7 @@ def build(output: Path = OUTPUT) -> Path:
 
         head = Table([[Image(str(ICON), 0.62 * inch, 0.62 * inch),
                        [Paragraph("ExcaliNMR 1D: quick user guide", title),
-                        Paragraph(f"Version {__version__} · processing 1D Bruker NMR data",
+                        Paragraph(f"Version {__version__} · processing 1D NMR data",
                                   subtitle)]]],
                      colWidths=[0.75 * inch, width - 0.75 * inch], hAlign="LEFT")
         head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),

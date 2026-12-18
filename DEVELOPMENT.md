@@ -42,6 +42,8 @@ fluent in git**, so git instructions must be explicit, step by step.
 | Smooth-curve baseline (default), auto-phase checked against peak groups (19F backgrounds) | Done (beta 2) |
 | CI (ubuntu/windows/macos x Python 3.10/3.12) | Green |
 | Test data anonymizer | Done |
+| Varian / Agilent reader (`varian.py`): 1D, and 2D gCOSY / gHSQC (edited) / gHMBC | Done (Dec 2026, `main`), checked on Inova 500 data against literature shifts (section 11) |
+| JCAMP-DX reader (`jcamp.py`): 1D FID (NTUPLES) and processed spectrum (XYDATA) | Done (Dec 2026, `main`), from Nanalysis 60 files; FID orientation to confirm (section 11) |
 | 2D processing engine (`processing2d.py`): COSY (QF) and echo-antiecho HSQC, F2 auto-phase, fast LP | Done, validated against TopSpin (section 6) |
 | 2D window (`gui/window2d.py`): contours, levels, per-dimension processing, phase, 1D traces, referencing, cursor readout | Done (first version) |
 | 2D session files and cross-peak picking/export | Done |
@@ -64,7 +66,9 @@ scipy, matplotlib, nmrglue; GUI adds PySide6.
 | Module | Role |
 |---|---|
 | `data.py` | `FID`, `Spectrum`; 2D: `Axis`, `FID2D`, `Spectrum2D` dataclasses |
-| `io.py` | `load_bruker`, `load_fid_1d`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation); 2D: `dimensions` (1 or 2), `load_fid_2d`, `read_proc_params_2d`, `load_processed_2d` |
+| `varian.py` | Varian/Agilent `.fid` folders: `read_procpar`, `load_fid_1d`, `load_fid_2d`, `dimensions`; conjugates the FIDs (Varian's frequency sense), removes the DC offset (`dcg='cdc'`), applies `lsfid`, VnmrJ referencing (`rfl`/`rfp` give `bf_mhz` = 0 ppm), combines each increment's FIDs with `f1coef` into States pairs and applies `rp1` |
+| `jcamp.py` | JCAMP-DX: `is_jcamp_file`, `read_jcamp`, `load_fid_1d` (FID, or processed spectrum turned back into an FID by `fid_from_real_spectrum`, `FID.processed=True`), `processing_parameters` ($WDW, $LB, $SF) |
+| `io.py` | `data_format` ('bruker', 'varian', 'jcamp'), and these dispatch on it: `load_fid_1d`, `load_fid_2d`, `dimensions`, `read_procs_file` (JCAMP: the file's $ labels; Varian: None). Bruker only: `load_bruker`, `read_proc_params`, `load_processed_1d` (TopSpin's own result, used for validation); 2D: `dimensions` (1 or 2), `load_fid_2d`, `read_proc_params_2d`, `load_processed_2d` |
 | `peaks2d.py` | `Peak2D`, `pick_peaks_2d` (local maxima above a threshold, `maximum_filter` neighbourhood, parabolic refinement, optional region and diagonal skipping), `peak_near`, `neighbourhood` |
 | `processing2d.py` | `DimSettings`, `Settings2D`, `default_settings`, `settings_from_topspin`, `encoding_from_parameters`, `linear_predict` (vectorized), `combine_f1`, `symmetrize`, `process_f2`, `process_f1`, `process_2d`, `auto_phase_f2` |
 | `processing.py` | apodization (`exponential`, `gaussian`, `sine`/`qsine`, `none`; `WINDOWS`), `zero_fill`, `fourier_transform`, `phase_correct`, `ppm_axis`, `process_1d(...)`, `set_reference`, `estimate_noise` |
@@ -470,7 +474,8 @@ are untested until credentials exist; do a trial build first.
    - ~~When merging `release/0.1` into `main`: align the 2D window's 1D traces with the new
      1D referencing~~ (done: 2D axes start from TopSpin's referencing; traces follow the 2D
      axes).
-   - Wishlist after beta 2: multiple 1D windows; Nanalysis benchtop JCAMP-DX FIDs.
+   - Wishlist after beta 2: multiple 1D windows. ~~Nanalysis benchtop JCAMP-DX FIDs~~ and
+     ~~Varian data~~ (done on `main`, Dec 2026; see section 11).
 8. **Beta 3 (0.1.0b3, Dec 2026, tag `beta-0.1.0b3`):** first build named ExcaliNMR (icon,
    splash, GPL-3.0-or-later), plus the Home-button fix: matplotlib's Home returned to the first
    view the toolbar remembered (after opening a session, the saved zoom). `gui/toolbar.py`
@@ -478,3 +483,62 @@ are untested until credentials exist; do a trial build first.
    window `refresh(reset_view=True)`), keeping Back/Forward history; tests in
    `tests/test_home_button.py` (1D and 2D). Merged into `main` locally (version line and 1D
    guide PDF conflict: kept `main`'s 0.2.0a1, rebuilt the guide).
+
+## 11. Varian / Agilent and JCAMP-DX data (Dec 2026)
+
+Moved up from the wishlist once real data arrived (maintainer's `Testdata` folder, kept out of
+the repository: Inova 500, VnmrJ, 2021: ethyl benzoate, butyl iodide and 2-chloropyridine with
+PROTON, CARBON, gCOSY, gHSQC, gHMBC; a 19F; two Nanalysis 60 19F JCAMP-DX files).
+`tests/test_varian_jcamp.py` builds synthetic files with known peaks; with
+`NMRPROC_EXTRA_TESTDATA` pointing at the `Testdata` folder it also checks the real data.
+
+Opening: File > Open experiment folder takes a Varian `.fid` folder like a Bruker one; File >
+Open JCAMP-DX file (or drag and drop, or the command line) takes `.dx`/`.jdx`. Sessions may
+point to a JCAMP-DX file. The 2D window lists the other `.fid` folders beside a Varian 2D
+experiment as axis spectra.
+
+Varian, what was found and how it is handled:
+- **Frequency sense:** Varian FIDs give a spectrum mirrored about the carrier with the Bruker
+  transform (CDCl3 at 143 instead of 77 ppm), so they are conjugated on reading.
+- **Referencing:** VnmrJ's `rfl`/`rfp` give the frequency of 0 ppm (equal to `reffrq`); it
+  becomes `bf_mhz`, so data open as referenced in VnmrJ (this facility: CDCl3 13C at 77.0).
+- **`lsfid`** (negative on 13C and 19F: zeros put in front) is applied, leaving little first-order
+  phase. VnmrJ's `rp`/`lp` are not used: they do not map onto the TopSpin convention after
+  conjugation and `lsfid`; auto-phase does better.
+- **DC offset:** removed when `dcg='cdc'` (VnmrJ's default), from the last 1/16 of the FIDs,
+  averaged over all increments for 2D (each phase-cycle step separately). Per-FID correction put a
+  stripe at the carrier in short gHSQC FIDs whose tails still hold signal. The gCOSY offset is
+  large (single scan per increment). A small spike at the carrier remains in the 1D spectra: a
+  transmitter glitch in the data, not a DC offset.
+- **2D:** the FIDs of each increment (`phase=1,2`, arrayed fastest) are combined with VnmrJ's
+  `f1coef` (complex coefficients: first half makes the cosine component, second half the sine)
+  into a States pair; `rp1` (180 for gHSQC) is applied as a rotation of the pair. gCOSY
+  (`phase=1`) is magnitude ("qf"). F1 nucleus and carrier from `refsource1`.
+- **Second decoupler:** on this Inova `dn2` = `dn` = C13, and the gHSQC/gHMBC pulse 13C on the
+  second decoupler. In the June 2021 ethyl benzoate runs `dof2` was 0 while `dof` was not, and
+  VnmrJ's F1 axis (from `dfrq`) is off by the difference (HSQC -19.8 ppm, HMBC +10.3 ppm); with
+  `dfrq2` as carrier every cross peak matches the 1D 13C within 0.1 ppm. Rule
+  (`_second_decoupler_carrier`): when `dn2` = `dn` and `dfrq2` differs from `dfrq`, the F1
+  carrier is `dfrq2` (0 ppm kept). Worth confirming with the facility.
+- **Edited gHSQC** (`mult=2`): CH2 negative. The overall sign comes from the existing rule
+  (strongest cross peaks positive), which fails for butyl iodide (three CH2, one CH3): it opens
+  upside down; F2 zero order +180 fixes it. Same limitation for Bruker data.
+
+F2 auto-phase for heteronuclear 2D (`auto_phase_f2`, all vendors): the first increment of a
+gradient HSQC with 4 scans is mostly noise, and the old method gave p1 of -174, +375 and -274
+for three near-identical Varian runs. Now `f2_phase_from_cross_peaks` transforms F1 first,
+sums rr + i*ir over the points inside cross peaks (10 % of the tallest, dilated) into one F2
+trace with the signal to noise of the whole spectrum, and phases that with the mixed-sign 1D
+method (p1 -82, -100, -72; glycan HSQC within 5 degrees of TopSpin). Homonuclear data keep the
+first-increment method. `is_hmbc` now matches "hmbc" anywhere in the name (gHMBC).
+
+JCAMP-DX: Nanalysis writes TopSpin-style labels ($BF1 = $SF = 0 ppm frequency, $SFO1, $O1,
+$SWH, $WDW, $LB, $PHC0/1); standard labels (.OBSERVE FREQUENCY, $O1P, FACTOR/DELTAX for the
+dwell) also work, and a Bruker digital filter ($GRPDLY or $DECIM/$DSPFVS) is removed. A
+processed spectrum (real part only) is rebuilt into its FID (causal inverse FT: exact), so the
+1D window can rephase, reference, integrate and pick it; it opens with no window function.
+The FID is read as stored (Bruker sense, no conjugation): the two files available are of
+different samples, so this is not yet confirmed; the next Nanalysis set should include the
+instrument's processed spectrum of the same FID. Only 1D; no Varian or JCAMP arrays (refused
+with a message).
+

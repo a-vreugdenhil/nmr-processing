@@ -113,8 +113,10 @@ def default_settings(fid: FID2D, phase: bool = True) -> Settings2D:
 
 
 def is_hmbc(pulse_program: str) -> bool:
-    """HMBC experiments are usually shown in magnitude mode (TopSpin: PH_mod = mc in F2)."""
-    return pulse_program.strip().lower().startswith("hmbc")
+    """HMBC experiments are usually shown in magnitude mode (TopSpin: PH_mod = mc in F2).
+
+    Matches Bruker names (hmbcgplpndqf, hmbcetgpl3nd) and Varian ones (gHMBC, gHMBCAD)."""
+    return "hmbc" in pulse_program.strip().lower()
 
 
 def settings_from_topspin(procs: dict, proc2s: dict, symmetrize: bool = False) -> Settings2D:
@@ -353,11 +355,15 @@ def process_2d(fid: FID2D, settings: Settings2D | None = None) -> Spectrum2D:
 def auto_phase_f2(fid: FID2D, settings: Settings2D) -> tuple[float, float]:
     """Automatic F2 phase (PHC0, PHC1) for phase-sensitive 2D data.
 
-    The first increment (the first pair of rows) is Fourier transformed in F2 and phased with
-    the sign-independent 1D method, which suits edited HSQC with its negative CH2 peaks. For
-    echo-antiecho data that phase is 90 degrees away from the one the combined spectrum needs.
-    The overall sign is then chosen so that the strongest cross peaks of the full spectrum are
-    mostly positive. QF (magnitude) data need no phasing and return (0, 0).
+    Heteronuclear data (HSQC): the phase is read off the strongest cross peaks of the whole
+    spectrum (``f2_phase_from_cross_peaks``), which uses all of the signal and so also works for
+    weak data whose first increment is mostly noise (Varian gradient HSQC with 4 scans). If too
+    few cross peaks are found, and for homonuclear data, the first increment (the first pair of
+    rows) is Fourier transformed in F2 and phased with the sign-independent 1D method, which
+    suits edited HSQC with its negative CH2 peaks. For echo-antiecho data that phase is 90
+    degrees away from the one the combined spectrum needs. The overall sign is then chosen so
+    that the strongest cross peaks of the full spectrum are mostly positive. QF (magnitude)
+    data need no phasing and return (0, 0).
 
     Typically within a few degrees of a manual phase; check and fine-tune if needed.
     """
@@ -375,12 +381,59 @@ def auto_phase_f2(fid: FID2D, settings: Settings2D) -> tuple[float, float]:
     p0, p1 = auto_phase_mixed(trace)
     if fid.encoding == "echo-antiecho":
         p0 += 90.0
+    if not fid.homonuclear:
+        found = f2_phase_from_cross_peaks(fid, settings, rows=rows, fallback_p1=p1)
+        if found is not None:
+            p0, p1 = found
     trial = replace(settings, f2=replace(settings.f2, p0=p0, p1=p1), symmetrize=False)
     data = process_2d(fid, trial).data
     strong = np.abs(data) > 0.3 * float(np.abs(data).max())
     if np.sum(data[strong]) < 0:
         p0 += 180.0
     return (p0 + 180.0) % 360.0 - 180.0, p1
+
+
+CROSS_PEAK_LEVEL = 0.1  # points used for the F2 phase: at least this fraction of the tallest
+
+
+def f2_phase_from_cross_peaks(fid: FID2D, settings: Settings2D, rows: np.ndarray | None = None,
+                              fallback_p1: float = 0.0) -> tuple[float, float] | None:
+    """F2 phase (PHC0, PHC1) from the cross peaks of the whole (F1-transformed) spectrum.
+
+    The F2-unphased spectrum is transformed in F1, keeping both F2 parts (rr + i*ir). Summing
+    it over F1, but only at points inside cross peaks (``CROSS_PEAK_LEVEL`` of the tallest, so
+    that noise stays out), gives a 1D F2 trace with every cross peak in it and the full signal
+    to noise of the 2D data. That trace is phased with the sign-independent 1D method (edited
+    HSQC has negative CH2 peaks). ``fallback_p1`` is unused but kept for callers. Returns None
+    if no cross peak is found. The overall sign is left to the caller.
+    """
+    from scipy.ndimage import binary_dilation
+
+    from nmrproc.data import Spectrum
+    from nmrproc.phasing import auto_phase_mixed
+
+    if fid.encoding == "qf":
+        return None
+    if rows is None:
+        rows = process_f2(fid, replace(settings.f2, p0=0.0, p1=0.0))
+    quick = replace(settings, linear_prediction=False,
+                    f1=replace(settings.f1, si=min(settings.f1.si, 1024)))
+    cosine, sine = hypercomplex_f1(rows, fid.encoding)
+    rr = process_f1(cosine.real + 1j * sine.real, quick, fid.f1.sw_hz).real
+    ir = process_f1(cosine.imag + 1j * sine.imag, quick, fid.f1.sw_hz).real
+    size = np.hypot(rr, ir)
+    tallest = float(size.max())
+    if tallest <= 0:
+        return None
+    inside = binary_dilation(size > CROSS_PEAK_LEVEL * tallest, iterations=2)
+    if not inside.any():
+        return None
+    trace = np.where(inside, rr + 1j * ir, 0.0).sum(axis=0)
+    n = len(trace)
+    spectrum = Spectrum(data=trace, ppm=np.linspace(1.0, 0.0, n), sw_hz=fid.f2.sw_hz,
+                        sf_mhz=fid.f2.bf_mhz)
+    p0, p1 = auto_phase_mixed(spectrum)
+    return float(p0), float(p1)
 
 
 def auto_phase_f1(fid: FID2D, settings: Settings2D, columns: int = 8) -> tuple[float, float]:

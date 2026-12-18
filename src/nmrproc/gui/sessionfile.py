@@ -99,7 +99,7 @@ def resolve_data_path(data: dict, session_path) -> Path | None:
     if isinstance(absolute, str) and absolute:
         candidates.append(Path(absolute))
     for candidate in candidates:
-        if candidate.is_dir():
+        if candidate.exists():  # a folder, or a JCAMP-DX file
             return candidate
     return None
 

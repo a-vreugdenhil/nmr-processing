@@ -47,7 +47,8 @@ MAIN_WINDOW_LABELS = ["Open experiment folder", "Open &session"]
 SECTIONS = [
     ("1. Open a 2D spectrum",
      ("In the main ExcaliNMR window choose <b>File > Open experiment folder</b> and select the "
-      "<b>numbered</b> folder of the 2D experiment (it holds a file called ser). ExcaliNMR "
+      "<b>numbered</b> folder of the 2D experiment (it holds a file called ser; Varian: the "
+      "experiment's <b>.fid</b> folder). ExcaliNMR "
       "recognises 2D data and opens it in a <b>window of its own</b>, leaving the 1D window as it "
       "was; you can have several 2D windows open. ExcaliNMR chooses processing settings that suit "
       "the experiment, so the data need not have been processed in TopSpin. COSY and HMBC are shown as <b>magnitude</b> spectra (all peaks "
@@ -201,7 +202,7 @@ def build(output: Path = OUTPUT) -> Path:
         head = Table([[Image(str(ICON), 0.62 * inch, 0.62 * inch),
                        [Paragraph("ExcaliNMR 2D: quick user guide", title),
                         Paragraph(f"Version {__version__} · COSY, HSQC, HMBC, NOESY and ROESY "
-                                  "from Bruker spectrometers", subtitle)]]],
+                                  "from Bruker and Varian spectrometers", subtitle)]]],
                      colWidths=[0.75 * inch, width - 0.75 * inch], hAlign="LEFT")
         head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                                   ("LEFTPADDING", (0, 0), (-1, -1), 0)]))

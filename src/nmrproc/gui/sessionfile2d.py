@@ -134,7 +134,7 @@ def resolve_trace(entry, session_path) -> str | None:
     if isinstance(entry.get("path"), str) and entry["path"]:
         candidates.append(Path(entry["path"]))
     for candidate in candidates:
-        if candidate.is_dir():
+        if candidate.exists():  # a folder, or a JCAMP-DX file
             return str(candidate)
     return None
 

@@ -1,7 +1,8 @@
 """ExcaliNMR entry point: ``python -m nmrproc`` or the ``nmrproc`` / ``excalinmr`` command.
 
 Options (mainly for installed builds):
-  nmrproc FOLDER_OR_SESSION        open a Bruker data folder or a ``.nmrproc`` session
+  nmrproc FOLDER_OR_SESSION        open a Bruker or Varian data folder, a JCAMP-DX file or a
+                                   ``.nmrproc`` session
   nmrproc --self-test FOLDER       load and process a data set without showing the window, then
                                    exit with 0 if it worked (used by the release workflow)
 """

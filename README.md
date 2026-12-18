@@ -2,8 +2,10 @@
 
 # ExcaliNMR
 
-A simple, cross-platform (Windows + macOS) program for processing 1D and 2D Bruker NMR
-data, intended as a lightweight replacement for SpinWorks for undergraduate use.
+A simple, cross-platform (Windows + macOS) program for processing 1D and 2D NMR data from
+Bruker and Varian / Agilent spectrometers (and 1D JCAMP-DX files, such as those from Nanalysis
+benchtop instruments), intended as a lightweight replacement for SpinWorks for undergraduate
+use.
 
 The name nods to Trent University's Excalibur; the icon is a sword whose blade is an NMR
 peak. The program was called nmrproc in its first betas, and the Python package, the
@@ -49,7 +51,10 @@ python -m nmrproc                      # then File > Open (or drag an experiment
 python -m nmrproc testdata/dppe-31P/10 # or open a data set directly
 ```
 
-Choose the Bruker *experiment* folder, the one that directly contains `fid` and `acqus`.
+Choose the Bruker *experiment* folder, the one that directly contains `fid` and `acqus`, or a
+Varian experiment folder (its name ends in `.fid`; it contains `fid` and `procpar`). JCAMP-DX
+files (`.dx`, `.jdx`: an FID, or a spectrum already processed on the instrument) open with
+File > Open JCAMP-DX file, or by dragging the file onto the window.
 
 **Process tab:** window function (none, exponential, Gaussian resolution enhancement, sine
 bell, squared sine bell; a short explanation is shown for each), zero filling, manual and
@@ -125,7 +130,10 @@ to `process_1d(..., p0=..., p1=...)`.
 ## Layout
 
 - `src/nmrproc/data.py` – plain containers (`FID`, `Spectrum`)
-- `src/nmrproc/io.py` – reading Bruker data
+- `src/nmrproc/io.py` – reading data: picks the reader for a Bruker folder, a Varian folder or a
+  JCAMP-DX file (`data_format`); Bruker reading and TopSpin's processed data
+- `src/nmrproc/varian.py` – reading Varian / Agilent (VnmrJ) data, 1D and 2D
+- `src/nmrproc/jcamp.py` – reading JCAMP-DX files (1D FIDs and processed spectra)
 - `src/nmrproc/processing.py` – window functions, zero filling, FT, phasing, referencing (pure numpy)
 - `src/nmrproc/phasing.py` – automatic phase correction (ACME)
 - `src/nmrproc/baseline.py` – baseline correction and noise estimation
