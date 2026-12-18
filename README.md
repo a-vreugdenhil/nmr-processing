@@ -56,11 +56,18 @@ Varian experiment folder (its name ends in `.fid`; it contains `fid` and `procpa
 files (`.dx`, `.jdx`: an FID, or a spectrum already processed on the instrument) open with
 File > Open JCAMP-DX file, or by dragging the file onto the window.
 
+Data processed in TopSpin open with TopSpin's referencing and line broadening; Varian data
+with the referencing set in VnmrJ.
+
 **Process tab:** window function (none, exponential, Gaussian resolution enhancement, sine
 bell, squared sine bell; a short explanation is shown for each), zero filling, manual and
 automatic phasing (while you adjust the phase, a dotted red line marks the pivot for
 first-order phase; tick "Click spectrum to set pivot" and click a peak to move it), and baseline
-correction. "Fit height to visible region" rescales the plot after every zoom or pan.
+correction ("Smooth curve" follows rolling baselines and broad humps, as in many 19F spectra;
+"Polynomial" fits one curve across the spectrum). For JMOD, APT, DEPT and INEPT spectra,
+"Mixed-sign peaks" keeps negative peaks negative when phasing automatically (switched on by
+itself for those pulse programs), and "Flip 180°" turns a spectrum upside down. "Fit height to
+visible region" rescales the plot after every zoom or pan.
 
 **Analyze tab:**
 - *Chemical-shift reference:* click a peak and choose a standard (for example CDCl3 at 7.26 ppm)
@@ -79,16 +86,30 @@ correction. "Fit height to visible region" rescales the plot after every zoom or
   guide to precision.
 
 A yellow banner above the plot shows which click mode is active (pivot, reference, integrate,
-J or multiplet);
-press Esc to leave it. Starting a mode switches off the toolbar's zoom/pan tool, which would
-otherwise swallow the clicks.
+J or multiplet); press Esc to leave it. Starting a mode switches off the toolbar's zoom/pan
+tool, which would otherwise swallow the clicks.
+
+**Several spectra at once:** File > New window (Ctrl+N) opens another window; each has its own
+spectrum, settings, integrals and session. The Window menu switches between windows, arranges
+the 1D windows stacked (to compare spectra on one ppm scale) or side by side, and "Link zoom"
+makes windows showing the same nucleus follow each other's zoom. File > Close window (Ctrl+W)
+closes one; File > Quit closes them all, asking about any unsaved work. A file opened from the
+Finder or the command line goes to an empty or new window, never over work already open.
+
+**2D spectra:** choosing a 2D experiment folder (Bruker, or a Varian 2D `.fid`) opens it in a
+2D window of its own, leaving the 1D window as it was. COSY and HMBC are shown in magnitude
+mode; HSQC (also edited, CH2 negative), NOESY and ROESY are phase-sensitive and phased
+automatically ("Flip 180°" if an edited HSQC opens upside down). The 2D window has contour
+levels, 1D spectra along the axes (other experiments of the same sample), referencing in both
+dimensions, a crosshair (X), row and column slices for phasing, cross-peak picking with CSV
+export, image export and 2D sessions. See the
+[2D quick user guide](docs/ExcaliNMR-2d-user-guide.pdf).
 
 ## Saving your work
 
 - **Save session / Open session** (File menu, Ctrl+S): a session file (`.nmrproc`) records your
   processing choices, chemical-shift reference, integrals, J couplings and zoom, and where the
-  data folder is.
-  It does not contain the data. Reopening it restores everything, and you can also double-click
+  data folder (or JCAMP-DX file) is. It does not contain the data. Reopening it restores everything, and you can also double-click
   it in the file dialog, drag it onto the window, or run `python -m nmrproc my_lab.nmrproc`.
   Keep the session file and the data folder together (for example both in one folder): the
   session finds its data relative to its own location, so the folder can be moved or copied to
@@ -96,13 +117,15 @@ otherwise swallow the clicks.
 - **Export processed spectrum (CSV):** ppm and intensity of the spectrum as currently processed,
   for plotting in Excel, Origin or Python. Peak lists, integrals and J couplings can be exported
   too.
+- **Export image** (File menu, Ctrl+E): the plot as shown, as TIFF, PNG, PDF or SVG, at 150, 300
+  or 600 dpi (or another resolution) and a chosen size; white background, without the controls.
 - A `*` in the window title means there are unsaved changes; closing the window or opening other
   data then asks whether to save them first.
 - Session files are plain text (JSON), so they are safe to keep in version control or email.
   A damaged or newer-format file is reported with a message and never disturbs the work you
   have open.
 
-Zoom and pan with the toolbar, and use the disk icon to save a figure.
+Zoom and pan with the toolbar; Home shows the whole spectrum again.
 
 ## Quick example
 
@@ -129,7 +152,7 @@ to `process_1d(..., p0=..., p1=...)`.
 
 ## Layout
 
-- `src/nmrproc/data.py` – plain containers (`FID`, `Spectrum`)
+- `src/nmrproc/data.py` – plain containers (`FID`, `Spectrum`, `FID2D`, `Spectrum2D`)
 - `src/nmrproc/io.py` – reading data: picks the reader for a Bruker folder, a Varian folder or a
   JCAMP-DX file (`data_format`); Bruker reading and TopSpin's processed data
 - `src/nmrproc/varian.py` – reading Varian / Agilent (VnmrJ) data, 1D and 2D
@@ -141,10 +164,15 @@ to `process_1d(..., p0=..., p1=...)`.
 - `src/nmrproc/integration.py` – integration ranges, integrals, integral curves
 - `src/nmrproc/coupling.py` – J-coupling measurement and first-order multiplet analysis
 - `src/nmrproc/export.py` – CSV export of peaks, integrals, J couplings and spectra
+- `src/nmrproc/processing2d.py` – 2D processing (F2, F1 combination, linear prediction, F1,
+  automatic phase); `peaks2d.py` – 2D cross-peak picking
 - `src/nmrproc/anonymize.py` – removes user, computer and sample names from Bruker test data
 - `src/nmrproc/gui/` – user interface, kept separate from the processing code: `session.py`
-  (settings and pipeline, no Qt), `sessionfile.py` (save/reopen sessions, no Qt),
-  `windows.py` (several windows: Window menu, Quit, linked zoom), `main_window.py`, `widgets.py`, `app.py`, `support.py` (error log, version, help links)
+  and `session2d.py` (settings and pipeline, no Qt), `sessionfile.py` and `sessionfile2d.py`
+  (save/reopen sessions, no Qt), `main_window.py` (1D window), `window2d.py` (2D window),
+  `windows.py` (several windows: Window menu, Quit, linked zoom), `image_export.py`,
+  `toolbar.py`, `widgets.py`, `app.py` (start-up, splash screen, `--self-test`), `support.py`
+  (error log, version, help links)
 - `packaging/` – installer recipes (PyInstaller, Inno Setup for Windows, macOS disk image)
   and the app icon; built by `.github/workflows/release.yml`
 - `packaging/branding/` – SVG masters of the icon, mark and splash screen (Trent Green
@@ -155,7 +183,11 @@ to `process_1d(..., p0=..., p1=...)`.
 - `docs/ExcaliNMR-2d-user-guide.pdf` – 2D quick user guide; rebuild it with
   `python docs/make_user_guide_2d.py` after changing the 2D window
 - `tests/` – automated tests (run on Windows, macOS, and Linux in CI)
-- `testdata/` – real Bruker data sets (1H and 31P) used to check results against TopSpin
+- `testdata/` – real, anonymized Bruker data sets used to check results against TopSpin: 1H
+  (triphenylphosphine), 31P (dppe), 19F (PFOA/TFE), a glycan (1H, 13C JMOD, COSY, edited
+  HSQC) and dimethylphenylsilanol (1H, 29Si INEPT, NOESY). Varian and JCAMP-DX reading is
+  tested with synthetic files (`tests/test_varian_jcamp.py`); further real data are kept out
+  of the repository (set `NMRPROC_EXTRA_TESTDATA` to check against them locally).
 
 ## Conventions
 
@@ -165,7 +197,8 @@ PHC0/PHC1 convention, so results can be compared directly with Bruker's own proc
 ## Test data and privacy
 
 TopSpin records the operating-system account, the computer name and the data folder names (user
-group and sample) inside every data set. Before adding Bruker data to `testdata/`, remove them:
+group and sample) inside every data set. Before adding Bruker data to `testdata/`, remove them
+(the tool handles Bruker data only; Varian and JCAMP-DX files would need checking by hand):
 
 ```
 python -m nmrproc.anonymize testdata --dry-run    # see what would change (names are masked)

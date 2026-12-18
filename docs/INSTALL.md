@@ -49,7 +49,9 @@ it (your Start-menu entry is renamed). On a Mac, install ExcaliNMR as above, the
 ## Getting started
 
 The two-page [quick user guide](ExcaliNMR-1d-user-guide.pdf) shows how to open a
-spectrum, phase it, pick peaks, integrate and measure J couplings.
+spectrum, phase it, pick peaks, integrate and measure J couplings; the
+[2D quick user guide](ExcaliNMR-2d-user-guide.pdf) does the same for COSY, HSQC, HMBC and
+NOESY spectra. What each version added: [What's new](../CHANGELOG.md).
 
 ## Problems?
 
