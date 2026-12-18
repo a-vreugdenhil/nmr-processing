@@ -24,6 +24,7 @@ from nmrproc.gui.sessionfile import (
 )
 from nmrproc.gui.toolbar import PlotToolbar
 from nmrproc.gui.widgets import SliderSpin
+from nmrproc.gui.windows import build_window_menu, registry
 from nmrproc.integration import integral_curve
 from nmrproc.io import dimensions
 from nmrproc.jcamp import EXTENSIONS as _JCAMP_EXTENSIONS
@@ -114,6 +115,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._build_ui()
         self.statusBar().showMessage(
             "Open a Bruker or Varian experiment folder, or a JCAMP-DX file (File menu), to begin.")
+        registry().register(self)
 
     # ---- construction ------------------------------------------------------------------
 
@@ -146,11 +148,18 @@ class MainWindow(QtWidgets.QMainWindow):
                                               self.export_couplings)
         self.export_image_action = action("Export &image (TIFF, PNG, PDF, SVG)...",
                                           self.export_image, QtGui.QKeySequence("Ctrl+E"))
-        quit_action = action("&Quit", self.close, QtGui.QKeySequence.StandardKey.Quit)
+        self.new_window_action = action("&New window", lambda: registry().new_window(near=self),
+                                        QtGui.QKeySequence.StandardKey.New)
+        self.close_window_action = action("&Close window", self.close,
+                                          QtGui.QKeySequence.StandardKey.Close)
+        quit_action = action("&Quit", lambda: registry().quit_all(),
+                             QtGui.QKeySequence.StandardKey.Quit)
+        quit_action.setMenuRole(QtGui.QAction.MenuRole.QuitRole)
         for item in (self.save_action, self.save_as_action, self.export_spectrum_action,
                      self.export_peaks_action, self.export_integrals_action,
                      self.export_couplings_action, self.export_image_action):
             item.setEnabled(False)
+        file_menu.addAction(self.new_window_action)
         file_menu.addAction(self.open_action)
         file_menu.addAction(self.open_file_action)
         file_menu.addAction(self.open_session_action)
@@ -164,8 +173,10 @@ class MainWindow(QtWidgets.QMainWindow):
         file_menu.addAction(self.export_couplings_action)
         file_menu.addAction(self.export_image_action)
         file_menu.addSeparator()
+        file_menu.addAction(self.close_window_action)
         file_menu.addAction(quit_action)
 
+        build_window_menu(self)
         help_menu = self.menuBar().addMenu("&Help")
         self.report_action = action("&Report a problem...", self.report_problem)
         self.log_action = action("Show error &log folder", self.show_log_folder)
@@ -600,6 +611,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtWidgets.QApplication.restoreOverrideCursor()
         self._windows_2d.append(window)
         window.destroyed.connect(lambda _obj=None, w=window: self._forget_2d(w))
+        registry().register(window, own=True)  # stays open if this 1D window is closed
         self._last_dir = str(Path(path).parent)
         window.show()
         window.raise_()
@@ -1084,6 +1096,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def closeEvent(self, event):
         if self._confirm_discard():
             event.accept()
+            registry().forget(self)
         else:
             event.ignore()
 
@@ -1163,6 +1176,7 @@ class MainWindow(QtWidgets.QMainWindow):
         QtWidgets.QApplication.restoreOverrideCursor()
         self._windows_2d.append(window)
         window.destroyed.connect(lambda _obj=None, w=window: self._forget_2d(w))
+        registry().register(window, own=True)
         self._save_dir = str(Path(path).parent)
         window.show()
         window.raise_()
@@ -1364,6 +1378,13 @@ class MainWindow(QtWidgets.QMainWindow):
         self._draw_peaks()
         self._redraw_height_dependent()
         self.canvas.draw_idle()
+        registry().zoom_changed(self, self.ax.get_xlim())  # Window > Link zoom
+
+    def show_ppm_range(self, xlim):
+        """Show this ppm range (from another window, when zoom is linked)."""
+        if self._spectrum is None:
+            return
+        self.ax.set_xlim(*xlim)  # calls _on_xlim_changed, which fits the height
 
     def _deferred_fit(self):
         if self._spectrum is not None and self.autofit_check.isChecked():

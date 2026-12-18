@@ -336,18 +336,19 @@ after pulling one), run `pip install -e ".[dev]"` again in the venv. The install
 metadata keeps the old version until then, and `test_one_version_number_everywhere` fails
 locally (CI installs fresh, so it passes there).
 
-**Branches (since beta 1):** `main` = development (2D work). `release/0.1` = the stable 1D line
-the beta testers use; it only receives 1D fixes. Tags `beta-0.1.0b1` and `beta-0.1.0b2` mark the code of the beta
-installers, and `beta-0.2.0a1` the first 2D preview (from `main`, Dec 2026, for the 2D users) (tag names starting with `v` would trigger a public GitHub Release, so testers'
-builds use `beta-...` tags and Actions -> "Run workflow" on the chosen branch).
-For a tester fix: branch from `release/0.1` (`git checkout release/0.1`, `git pull`,
-`git checkout -b fix/name`), open the PR with **base `release/0.1`**, then open one PR from
-`release/0.1` into `main` so the 2D line gets the fix too. Say which branch delivered files
-belong on.
+**One line since 17 Dec 2026:** all work goes to `main` (1D and 2D together), through a
+feature branch and a pull request as above; tester builds are made from `main`. `release/0.1`
+(the 1D-only beta line, Nov - Dec 2026) is **frozen** at beta 3 and receives nothing more; only
+a serious bug found by a 0.1 tester before 0.2.0 beta 1 ships would justify a fix there (and
+then the same fix on `main`). History: from beta 1 to beta 3 `release/0.1` held the 1D betas
+while 2D was built on `main`, and every 1D fix had to be merged across; that is no longer
+needed. Tags `beta-0.1.0b1`, `b2`, `b3` mark the 1D beta installers, `beta-0.2.0a1` the 2D
+preview (tag names starting with `v` would trigger a public GitHub Release, so testers'
+builds use `beta-...` tags and Actions -> "Run workflow" on `main`).
+**What each tester version contains: `CHANGELOG.md`** (plain language; add a line there with
+every user-visible change, under "Next").
 PR checks: the CI runs when a PR is opened or updated, not when its base is changed; after
-changing the base (Edit next to the title), close and reopen the PR to start the checks. A PR
-that shows conflicts against `main` for a change made on `release/0.1` (or vice versa) almost
-always has the wrong base: change the base, never "Resolve conflicts". Mistakes seen so far
+changing the base (Edit next to the title), close and reopen the PR to start the checks. Mistakes seen so far
 (easy to fix): forgetting `git checkout -b` before committing (fix: `git checkout -b <name>`,
 then `git branch -f <base> origin/<base>`), and the PR base defaulting to `main`.
 
@@ -373,8 +374,7 @@ changes** (at the latest before tagging a release).
 `python docs/make_user_guide_2d.py` in the same way (screenshot of the glycan edited HSQC,
 `testdata/glycan-1d-2d/13`, zoomed, peaks picked at a 4 % lowest level and the crosshair on).
 Its `UI_LABELS` are checked against `gui/window2d.py`, `MAIN_WINDOW_LABELS` against
-`main_window.py`. It lives on `main` only (2D is not in the 0.1 betas); rebuild it whenever the
-2D window or the version changes. Both guides print the version, so after a version bump
+`main_window.py`. Rebuild it whenever the 2D window or the version changes. Both guides print the version, so after a version bump
 rebuild both.
 
 Files: `packaging/nmrproc.spec` (PyInstaller, one-folder build, unused Qt modules
@@ -385,14 +385,11 @@ first-launch text, entitlements), `packaging/icons/` (made by
 page), `docs/INSTALL.md` (tester instructions), `.github/workflows/release.yml`.
 
 The version lives **only** in `src/nmrproc/__init__.py` (`pyproject.toml` reads it).
-Use `0.1.0b1`, `0.1.0b2`, ... for betas and `0.1.0` for the first release; versions with
-`a`, `b` or `rc` are published as pre-releases. Since Dec 2026 `main` carries the 2D line as
-`0.2.0a1`, `0.2.0a2`, ... (alpha previews for the 2D users); `release/0.1` stays at `0.1.0bN`.
-A preview installer replaces an installed 1D beta (same app; it includes every 1D feature).
-**Version bumps on the two branches collide:** when a `release/0.1` version change (for
-example to `0.1.0b3`) is merged into `main`, `src/nmrproc/__init__.py` conflicts. Do that merge
-locally and keep `main`'s version (not with GitHub's "Resolve conflicts" button); rebuild
-both guides afterwards, since they print the version.
+Versions with `a`, `b` or `rc` are published as pre-releases. History: `0.1.0b1`-`b3` (1D
+betas, from `release/0.1`) and `0.2.0a1` (2D preview). Next: **`0.2.0b1`, the first beta for
+all testers (1D and 2D), from `main`**; then `0.2.0b2`, ... and `0.2.0` for the first release.
+An installer replaces any earlier ExcaliNMR or nmrproc beta (same app). Rebuild both user
+guides after every version change, since they print the version.
 
 Trial build (nothing published): GitHub -> Actions -> "Build installers" -> "Run
 workflow" (on main). When it is green, the installers are under "Artifacts" at the
@@ -483,6 +480,20 @@ are untested until credentials exist; do a trial build first.
    window `refresh(reset_view=True)`), keeping Back/Forward history; tests in
    `tests/test_home_button.py` (1D and 2D). Merged into `main` locally (version line and 1D
    guide PDF conflict: kept `main`'s 0.2.0a1, rebuilt the guide).
+
+9. **One line and 0.2.0 beta 1 (Dec 2026).** ~~Varian and JCAMP-DX reading~~ (#34).
+   ~~Multiple 1D windows~~ (`gui/windows.py`: File > New window / Close window, Window menu with
+   arrange stacked / side by side and linked zoom for the same nucleus, Quit asks every window,
+   Finder and extra command-line files open in an empty or new window; the registry keeps
+   windows it opened and every 2D window alive, others are listed by weak reference).
+   ~~2D Flip 180°~~ (F2 zero order; for edited HSQC that opens upside down). ~~CHANGELOG.md~~
+   and the one-line workflow (section 8). Next: build 0.2.0b1 from `main` and check the
+   installers by hand on Windows and a Mac (open 1D, 2D, Varian and JCAMP data; New window;
+   Quit with unsaved work), then publish to the testers.
+10. Later: pivoted 2D phasing; ROESY, TOCSY, DEPT-135, 31P{1H} and 29Si (glass hump) from the
+    16 Dec data checked against TopSpin; portable sessions; Mac signing; arrayed experiments
+    (T1, `multi_zgvd`, DOSY), first recognised, then fitted; overlaid or stacked spectra in one
+    plot if testers ask.
 
 ## 11. Varian / Agilent and JCAMP-DX data (Dec 2026)
 

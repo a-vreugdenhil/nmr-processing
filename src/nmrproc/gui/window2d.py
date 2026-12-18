@@ -184,6 +184,9 @@ class Window2D(QtWidgets.QMainWindow):
         file_menu.addAction(self.export_image_action)
         file_menu.addSeparator()
         file_menu.addAction(close)
+        from nmrproc.gui.windows import build_window_menu
+
+        build_window_menu(self)
 
     def _build_ui(self):
         central = QtWidgets.QWidget()
@@ -320,9 +323,16 @@ class Window2D(QtWidgets.QMainWindow):
         self.auto_phase_button.setToolTip("F2 phase automatically; for NOESY/ROESY-type (same "
                                           "nucleus in both dimensions) also the F1 phase.")
         self.auto_phase_button.clicked.connect(self._on_auto_phase)
+        self.flip_phase_button = QtWidgets.QPushButton("Flip 180°")
+        self.flip_phase_button.setToolTip(
+            "Turn the spectrum upside down (180 degrees on the F2 zero order).\n"
+            "Edited HSQC: CH and CH3 should be positive, CH2 negative. When most cross\n"
+            "peaks are CH2, the automatic phase can open it the wrong way up.")
+        self.flip_phase_button.clicked.connect(self._on_flip_phase)
         self.reset_phase_button = QtWidgets.QPushButton("Reset")
         self.reset_phase_button.clicked.connect(self._on_reset_phase)
         row.addWidget(self.auto_phase_button)
+        row.addWidget(self.flip_phase_button)
         row.addWidget(self.reset_phase_button)
         v.addLayout(row)
         row = QtWidgets.QHBoxLayout()
@@ -578,6 +588,12 @@ class Window2D(QtWidgets.QMainWindow):
     def _on_auto_phase(self):
         with self._busy():
             self.session.auto_phase()
+        self._sync_controls()
+        self.refresh()
+        self._update_title()
+
+    def _on_flip_phase(self):
+        self.session.flip_phase()
         self._sync_controls()
         self.refresh()
         self._update_title()

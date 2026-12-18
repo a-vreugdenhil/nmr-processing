@@ -35,7 +35,7 @@ UI_LABELS = [
     "Lowest level", "Lower (show more)", "Higher (show less)", "Number of levels",
     "Positive (blue)", "Negative (red)", "Spectra along the axes", "Projection",
     "Choose 1D folder...", "Crosshair (", "Linear prediction in F1", "Symmetrize",
-    "Magnitude in F2 (HMBC style)", "Auto phase", "Reset", "F2 zero order", "F1 zero order",
+    "Magnitude in F2 (HMBC style)", "Auto phase", "Flip 180°", "Reset", "F2 zero order", "F1 zero order",
     "Set reference: click a peak", "Clear reference", "Pick peaks in view", "Add peak: click",
     "Include diagonal peaks", "Show peak numbers", "Delete selected", "Clear all",
     "Export &cross peaks (CSV)", "&Save session", "Export &image (TIFF, PNG, PDF, SVG)",
@@ -92,7 +92,9 @@ SECTIONS = [
       "orange. Move <b>F2 zero order</b> until the top slice shows a clean, symmetric peak "
       "with no dip on either side, and <b>F1 zero order</b> for the left slice; the slices "
       "follow the sliders, and you can click other peaks to check them. <b>Hide slices</b> "
-      "brings the axis spectra back; <b>Reset</b> sets all phases to zero.")),
+      "brings the axis spectra back; <b>Reset</b> sets all phases to zero. In an edited HSQC, "
+      "CH and CH<sub>3</sub> should be positive and CH<sub>2</sub> negative; if it opens the "
+      "other way round, click <b>Flip 180°</b>.")),
     ("5. Reference",
      ("If the data were referenced in TopSpin, the 2D spectrum opens referenced the same way "
       "(the Reference and view box says so). Otherwise click <b>Set reference: click a "

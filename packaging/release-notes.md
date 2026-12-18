@@ -18,7 +18,9 @@ Your saved `.nmrproc` sessions still open. Mac users: after installing, drag the
 Not sure which Mac you have? Apple menu > *About This Mac*: "Chip: Apple M…" means Apple
 Silicon; "Processor: … Intel" means Intel. Macs need **macOS 14 (Sonoma) or newer**.
 
-**New to ExcaliNMR?** Read the two-page [quick user guide](https://github.com/a-vreugdenhil/nmr-processing/blob/main/docs/ExcaliNMR-1d-user-guide.pdf).
+**What's new in this version:** see [What's new](https://github.com/a-vreugdenhil/nmr-processing/blob/main/CHANGELOG.md).
+
+**New to ExcaliNMR?** Read the two-page [quick user guide](https://github.com/a-vreugdenhil/nmr-processing/blob/main/docs/ExcaliNMR-1d-user-guide.pdf), and for 2D spectra the [2D quick user guide](https://github.com/a-vreugdenhil/nmr-processing/blob/main/docs/ExcaliNMR-2d-user-guide.pdf).
 
 **First launch:** Windows and macOS warn about new programs from unknown publishers. Step-by-step
 instructions: [Installing ExcaliNMR](https://github.com/a-vreugdenhil/nmr-processing/blob/main/docs/INSTALL.md).

@@ -148,6 +148,13 @@ class Session2D:
         f1_p0, f1_p1 = auto_phase_f1(self.fid, self.settings)
         self.settings.f1.p0, self.settings.f1.p1 = wrap_angle(f1_p0), f1_p1
 
+    def flip_phase(self) -> None:
+        """Turn the spectrum upside down: 180 degrees added to the F2 zero-order phase.
+
+        For an edited HSQC that opens with CH2 positive and CH/CH3 negative: the automatic
+        phase cannot tell the overall sign from the data when most cross peaks are CH2."""
+        self.settings.f2.p0 = wrap_angle(self.settings.f2.p0 + 180.0)
+
     def reset_phase(self) -> None:
         for dim in (self.settings.f2, self.settings.f1):
             dim.p0 = dim.p1 = 0.0
