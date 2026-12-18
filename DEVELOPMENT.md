@@ -386,10 +386,19 @@ page), `docs/INSTALL.md` (tester instructions), `.github/workflows/release.yml`.
 
 The version lives **only** in `src/nmrproc/__init__.py` (`pyproject.toml` reads it).
 Versions with `a`, `b` or `rc` are published as pre-releases. History: `0.1.0b1`-`b3` (1D
-betas, from `release/0.1`) and `0.2.0a1` (2D preview). Next: **`0.2.0b1`, the first beta for
-all testers (1D and 2D), from `main`**; then `0.2.0b2`, ... and `0.2.0` for the first release.
+betas, from `release/0.1`), `0.2.0a1` (2D preview) and **`0.2.0b1` (18 Dec 2026), the first
+beta for all testers (1D and 2D), from `main`**. Next: `0.2.0b2`, ... and `0.2.0` for the first
+public release (the first one published on the Releases page, with a `v` tag).
 An installer replaces any earlier ExcaliNMR or nmrproc beta (same app). Rebuild both user
-guides after every version change, since they print the version.
+guides and the install guide PDF after every version change, since they print the version:
+`python docs/make_user_guide.py`, `python docs/make_user_guide_2d.py`,
+`python docs/make_install_guide.py`.
+
+Tester build (as for every beta so far; nothing appears on the Releases page): merge the
+version change, Actions -> "Build installers" -> "Run workflow" on `main`, download the
+installers from the run's Artifacts, `git tag beta-<version>` on that commit and
+`git push origin beta-<version>`, then share the installers, `CHANGELOG.md` and the three
+PDFs (1D guide, 2D guide, install guide) with the testers.
 
 Trial build (nothing published): GitHub -> Actions -> "Build installers" -> "Run
 workflow" (on main). When it is green, the installers are under "Artifacts" at the

@@ -24,10 +24,12 @@ added: [CHANGELOG.md](CHANGELOG.md).
 
 ## Installing (beta)
 
-Installers for Windows and macOS (14 Sonoma or newer) are on the
-[Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases); no Python needed.
-The beta is not yet signed, so see [docs/INSTALL.md](docs/INSTALL.md) for the one-time
-first-launch steps. Report problems with *Help > Report a problem* in the program.
+Installers for Windows and macOS (14 Sonoma or newer) need no Python. During the beta they
+are shared with testers directly; public versions will be on the
+[Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases). To build them
+yourself: Actions > Build installers > Run workflow. The beta is not yet signed, so see
+[docs/INSTALL.md](docs/INSTALL.md) (also as a
+[PDF](docs/ExcaliNMR-install-guide.pdf)) for the one-time first-launch steps. Report problems with *Help > Report a problem* in the program.
 New users: the two-page [quick user guide](docs/ExcaliNMR-1d-user-guide.pdf) covers opening,
 phasing, peak picking, integration and J-coupling measurement; the two-page
 [2D quick user guide](docs/ExcaliNMR-2d-user-guide.pdf) covers COSY, HSQC, HMBC and NOESY spectra.
@@ -177,7 +179,8 @@ to `process_1d(..., p0=..., p1=...)`.
   and the app icon; built by `.github/workflows/release.yml`
 - `packaging/branding/` – SVG masters of the icon, mark and splash screen (Trent Green
   `#003e2d` and white); `python packaging/make_icons.py` rebuilds every icon and splash image
-- `docs/INSTALL.md` – installation guide for testers
+- `docs/INSTALL.md` – installation guide for testers; `docs/ExcaliNMR-install-guide.pdf` is the
+  same as a PDF, rebuilt with `python docs/make_install_guide.py`
 - `docs/ExcaliNMR-1d-user-guide.pdf` – quick user guide; rebuild it with
   `python docs/make_user_guide.py` after changing the program
 - `docs/ExcaliNMR-2d-user-guide.pdf` – 2D quick user guide; rebuild it with

@@ -6,7 +6,11 @@ testers). Newest first. The technical record is in `DEVELOPMENT.md`.
 Since December 2026 there is one program and one line of development (`main`), with 1D and 2D
 together. Earlier betas came from two lines: the 1D betas (0.1) and a 2D preview (0.2.0a1).
 
-## Next: 0.2.0 beta 1 (not yet built)
+## Next
+
+(Add each change users will notice here.)
+
+## 0.2.0 beta 1 (18 December 2026)
 
 The first beta for everyone: the 1D program the 0.1 testers know, with 2D processing in the
 same program.

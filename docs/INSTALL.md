@@ -1,6 +1,7 @@
 # Installing ExcaliNMR (beta)
 
-Download the latest version from the
+During the beta, the installers are shared with testers directly (for example in a Teams
+channel); public versions will be on the
 [Releases page](https://github.com/a-vreugdenhil/nmr-processing/releases). The beta is not yet
 signed by Microsoft or Apple, so both systems warn you the first time. The steps below are
 needed **once**; after that ExcaliNMR starts normally.
